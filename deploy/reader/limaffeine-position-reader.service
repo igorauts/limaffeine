@@ -1,0 +1,22 @@
+[Unit]
+Description=OKX account-wide GET-only Shared Position Reader
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=8
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/limaffeine/shared
+Environment=PYTHONUNBUFFERED=1
+RuntimeDirectory=limaffeine/reader
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B -u /opt/limaffeine/shared/okx_position_reader_service.py --registry /var/lib/limaffeine/registry.json --credentials-file /etc/limaffeine/account.env --shared-gate /var/lib/limaffeine/account/positions_gate.json --socket /run/limaffeine/reader/positions.sock --read-only-ack POSITIONS_GET_ONLY --quota-scheduling priority --priority-ready-ack ALL_BOTS_PRIORITY_AWARE
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

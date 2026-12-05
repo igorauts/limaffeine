@@ -1,0 +1,10 @@
+#!/bin/sh
+# Limaffeine launcher. Both public command names use these exact bytes.
+set -eu
+python=/opt/limaffeine/venv/bin/python
+manager=/opt/limaffeine/shared/okxbot.py
+if [ ! -x "$python" ] || [ ! -f "$manager" ] || [ ! -r "$manager" ]; then
+    printf '%s\n' 'Limaffeine runtime is missing or incomplete.' >&2
+    exit 1
+fi
+exec "$python" -B -E -s "$manager" "$@"

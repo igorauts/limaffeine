@@ -1,0 +1,11 @@
+[Unit]
+Description=Optional per-minute Limaffeine resource diagnostics
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=limaffeine-vps-resource-collector.service
+
+[Install]
+WantedBy=timers.target

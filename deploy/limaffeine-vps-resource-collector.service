@@ -1,0 +1,12 @@
+[Unit]
+Description=Limaffeine bounded read-only VPS resource sampling
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -B -E -s /opt/limaffeine/shared/okx_vps_resource_collector.py
+UMask=0077
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=45s

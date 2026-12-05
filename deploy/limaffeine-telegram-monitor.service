@@ -1,0 +1,17 @@
+[Unit]
+Description=Limaffeine read-only Telegram monitor
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/limaffeine/telegram
+ExecStart=/opt/limaffeine/venv/bin/python -B -E -s -u /opt/limaffeine/telegram/okx_telegram_monitor.py
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

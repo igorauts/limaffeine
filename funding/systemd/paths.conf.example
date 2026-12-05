@@ -1,0 +1,4 @@
+# Reference only; installer must validate canonical paths.
+FUNDING_BASE=/var/lib/limaffeine/instances
+FUNDING_REGISTRY=/var/lib/limaffeine/registry.json
+FUNDING_SYSTEMD_DIR=/etc/systemd/system

@@ -1,0 +1,29 @@
+[Unit]
+Description=OKX account funding statistics (GET only)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -B -E -s /opt/limaffeine/funding/okx_funding_collector.py --base /var/lib/limaffeine/instances --registry /var/lib/limaffeine/registry.json --systemd-dir /etc/systemd/system --data-dir /var/lib/limaffeine/funding --mode auto
+UMask=0077
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=1
+IOWeight=1
+MemoryMax=150M
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/limaffeine/funding
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
