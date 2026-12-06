@@ -107,7 +107,11 @@ class Scope(unittest.TestCase):
     def engine_candidate(self,kind):
         tmp=tempfile.TemporaryDirectory(dir=self.root);self.addCleanup(tmp.cleanup);source=Path(tmp.name)/'source';shutil.copytree(pub.SOURCE,source,ignore=shutil.ignore_patterns('__pycache__','.git'))
         for name in ('okx_version.py','okx_manager_version.py'):
-            p=source/name;p.write_text(p.read_text().replace(repr(self.engine),repr(self.release)))
+            p=source/name;raw=p.read_text()
+            if name=='okx_manager_version.py':
+                raw=raw.replace('RELEASE_VERSION = '+repr(self.m['parent']['release']),'RELEASE_VERSION = '+repr(self.release)).replace("RELEASE_KIND = 'maintenance'","RELEASE_KIND = 'engine'")
+            else:raw=raw.replace(repr(self.engine),repr(self.release))
+            p.write_text(raw)
         if kind=='reader':
             p=source/'okx_position_reader_core.py';p.write_text(p.read_text()+'\n# modified Reader dependency\n')
         if kind=='component':

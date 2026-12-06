@@ -1,5 +1,11 @@
 # Changelog
 
+## Limaffeine v0.1.1 — CLI visual identity (maintenance candidate)
+
+- Shared terminal palette, adaptive filled Lm tile, short brand slogan, copper section rules and green menu selection across the interactive manager.
+- Statistics retain the verified source report; wide structured views use two columns, narrow views scroll. Funding and PnL presentation distinguish positive, negative, zero and unavailable/stale data.
+- Engine v0.1.0, financial formulas, API transport, Telegram and service definitions unchanged.
+
 ## Limaffeine v0.1.0
 
 - Independent product identity and engine history, based on the verified OKX Grid Bot v0.7.92 source. Historical entries below refer only to the previous product.

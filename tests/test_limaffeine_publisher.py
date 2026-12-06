@@ -1,12 +1,17 @@
 """Publisher transport tests: local bare Git and synthetic GitHub only."""
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from tools import publish_limaffeine as pub
 from tools.build_release_zip import build
+from tools import build_release_zip as builder
+from tools.refresh_release_manifests import refresh
+from okx_manager_version import RELEASE_VERSION
+from okx_version import ENGINE_VERSION
 
 
 class FakeRemote(pub.Remote):
@@ -157,7 +162,15 @@ class Contract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp=tempfile.TemporaryDirectory();cls.addClassCleanup(cls.tmp.cleanup)
-        cls.archive=build(Path(cls.tmp.name)/'candidate.zip');cls.digest=pub.sha(cls.archive.read_bytes())
+        # Initial-release tests must use an explicit initial source fixture even
+        # when the package under test is a later maintenance release.
+        source=Path(cls.tmp.name)/'initial-source'
+        shutil.copytree(pub.SOURCE,source,ignore=shutil.ignore_patterns('__pycache__','.git'))
+        manager=source/'okx_manager_version.py'
+        manager.write_text(manager.read_text().replace('RELEASE_VERSION = '+repr(RELEASE_VERSION),'RELEASE_VERSION = '+repr(ENGINE_VERSION)).replace("RELEASE_KIND = 'maintenance'","RELEASE_KIND = 'engine'"))
+        refresh(source,initial=True)
+        with patch.object(builder,'SOURCE',source):cls.archive=build(Path(cls.tmp.name)/'candidate.zip')
+        cls.digest=pub.sha(cls.archive.read_bytes())
         release,engine,cls.blobs=pub.package(cls.archive,cls.digest)
         cls.m={'schema':1,'repository':'igorauts/limaffeine','repository_id':1,'mode':'initial-empty','candidate_sha256':cls.digest,'release':release,'engine':engine,'title':'Synthetic release','notes_path':'README.md','notes_sha256':pub.sha(cls.blobs['README.md'][0]),'parent':None}
     def manifest(self,**changes):return json.dumps(dict(self.m,**changes)).encode()

@@ -83,12 +83,14 @@ class ReleaseIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base=Path(td);root=self.source_copy(base)
             previous=base/'published.json';shutil.copy2(root/'engine_manifest.json',previous)
+            manager=root/'okx_manager_version.py'
+            manager.write_text(manager.read_text().replace('RELEASE_VERSION = '+repr(RELEASE_VERSION),'RELEASE_VERSION = '+repr(ENGINE_VERSION)).replace("RELEASE_KIND = 'maintenance'","RELEASE_KIND = 'engine'"))
             with self.assertRaisesRegex(ValueError,'already exists'):refresh(root,previous)
             # Simulate a subsequent full release using temporary metadata, never
             # rewrite a published identity or touch any real runtime files.
-            later='.'.join([*ENGINE_VERSION.split('.')[:2],str(int(ENGINE_VERSION.split('.')[2])+1)])
+            later='.'.join([*RELEASE_VERSION.split('.')[:2],str(int(RELEASE_VERSION.split('.')[2])+1)])
             for name in ('okx_version.py','okx_manager_version.py'):
-                p=root/name;s=p.read_text().replace(repr(ENGINE_VERSION),repr(later)).replace(repr(RELEASE_VERSION),repr(later));p.write_text(s)
+                p=root/name;s=p.read_text().replace(repr(ENGINE_VERSION),repr(later));p.write_text(s)
             refresh(root,previous)
             new=read(root/'engine_manifest.json')
             self.assertEqual(new['engines'][ENGINE_VERSION],self.entry)
@@ -100,7 +102,7 @@ class ReleaseIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base=Path(td);root=self.source_copy(base)
             previous=base/'published.json';shutil.copy2(root/'engine_manifest.json',previous)
-            later='.'.join([*ENGINE_VERSION.split('.')[:2],str(int(ENGINE_VERSION.split('.')[2])+1)])
+            later='.'.join([*RELEASE_VERSION.split('.')[:2],str(int(RELEASE_VERSION.split('.')[2])+1)])
             p=root/'okx_manager_version.py';p.write_text(p.read_text().replace(repr(RELEASE_VERSION),repr(later)).replace("RELEASE_KIND = 'engine'","RELEASE_KIND = 'maintenance'"))
             refresh(root,previous)
             self.assertEqual(read(root/'engine_manifest.json')['engines'][ENGINE_VERSION],self.entry)

@@ -74,7 +74,7 @@
     "okx_position_reader_service.py": "okx_position_reader_service.py",
     "okx_position_reader_watchdog.py": "okx_position_reader_watchdog.py"
   },
-  "release_version": "0.1.0",
+  "release_version": "0.1.1",
   "retire_shared": {},
   "retire_telegram_shadows": {},
   "schema": 1,

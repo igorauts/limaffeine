@@ -11,6 +11,7 @@ import shutil
 import re
 import sys
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -421,174 +422,284 @@ def report(ctx):
     ]
 
 
-def setup_colors():
-    if not curses.has_colors() or os.environ.get('NO_COLOR'):
-        return
+# Single palette for all interactive manager screens. No global color changes.
+BRAND_NAME = 'Limaffeine'
+TILE_NUMBER = '512'
+TAGLINE_SHORT = 'The Missing Element'
+ENGINE_LINE = 'Volatility Extraction Engine · Every Drip Matters'
+ENGINE_LINE_SHORT = 'Every Drip Matters'
+PALETTE = {'copper':180, 'charcoal':234, 'light':254, 'muted':246,
+           'selection':22, 'selected_text':255, 'positive':77,
+           'negative':167, 'warning':214}
+
+
+def _brand_attributes():
+    """Return semantic attributes; fall back safely outside curses/NO_COLOR."""
+    attrs = dict(copper=curses.A_BOLD, light=curses.A_NORMAL,
+                 muted=curses.A_DIM, selected=curses.A_REVERSE,
+                 tile=curses.A_REVERSE, positive=curses.A_BOLD,
+                 negative=curses.A_BOLD, warning=curses.A_BOLD)
     try:
+        if 'NO_COLOR' in os.environ or not curses.has_colors():
+            return attrs
         curses.start_color()
-        curses.use_default_colors()
-        for number, foreground in enumerate((curses.COLOR_CYAN,
-                curses.COLOR_GREEN,curses.COLOR_RED,curses.COLOR_WHITE),1):
-            curses.init_pair(number,foreground,-1)
-    except curses.error:
+        try:
+            curses.use_default_colors()
+            bg=-1
+        except curses.error:
+            bg=curses.COLOR_BLACK
+        if curses.COLORS >= 256:
+            colors = [(180,bg),(254,bg),(246,bg),(255,22),(234,180),
+                      (77,bg),(167,bg),(214,bg)]
+        else:
+            colors = [(curses.COLOR_YELLOW,bg),(curses.COLOR_WHITE,bg),
+                      (curses.COLOR_WHITE,bg),(curses.COLOR_BLACK,curses.COLOR_GREEN),
+                      (curses.COLOR_YELLOW,bg),(curses.COLOR_GREEN,bg),
+                      (curses.COLOR_RED,bg),(curses.COLOR_YELLOW,bg)]
+        for i,(role,(fg,background)) in enumerate(zip(attrs,colors),1):
+            if i >= curses.COLOR_PAIRS:
+                continue
+            try:
+                curses.init_pair(i,fg,background)
+                attr=curses.color_pair(i)
+                if role in ('copper','selected','positive','negative','warning'):
+                    attr |= curses.A_BOLD
+                if role=='tile' and curses.COLORS < 256:
+                    attr |= curses.A_REVERSE
+                if role=='muted' and curses.COLORS < 256:
+                    attr |= curses.A_DIM
+                attrs[role]=attr
+            except (curses.error,ValueError):
+                pass
+    except (curses.error,ValueError,AttributeError):
         pass
+    return attrs
+
+
+def setup_colors():
+    return _brand_attributes()
+
+
+def cell_width(ch):
+    if unicodedata.combining(ch) or unicodedata.category(ch) in ('Mn','Me','Cf'):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ('W','F') else 1
+
+
+def text_width(text):
+    return sum(cell_width(ch) for ch in str(text))
+
+
+def clip_cells(text, limit):
+    out=[]; used=0
+    for ch in str(text).expandtabs(4):
+        if unicodedata.category(ch) in ('Cc','Cs'):
+            ch='?'
+        n=cell_width(ch)
+        if used+n>limit:break
+        out.append(ch);used+=n
+    return ''.join(out)
+
+
+def draw(scr,y,x,text,attr=0,limit=None):
+    h,w=scr.getmaxyx()
+    if not (0<=y<h and 0<=x<w-1):return
+    room=w-1-x if limit is None else min(limit,w-1-x)
+    if room<=0:return
+    text=clip_cells(text,room)
+    try:
+        scr.addnstr(y,x,text,len(text),attr)
+    except (curses.error,ValueError):
+        pass
+
+
+def selected_row(scr,y,x,text,attrs,limit=None):
+    _,w=scr.getmaxyx()
+    room=max(0,w-1-x if limit is None else min(limit,w-1-x))
+    label=clip_cells(text,room)
+    draw(scr,y,x,label+' '*max(0,room-text_width(label)),attrs['selected'],room)
+
+
+def line_role(line):
+    text=str(line).strip(); low=text.lower()
+    if text.startswith(('🔴','❌','ОШИБКА','Ошибка','ERROR','PANIC ALL')) or 'недопустим' in low:
+        return 'negative'
+    if text.startswith(('⚠','🟡','⏳','WARNING')) or any(x in low for x in ('устарел','не подтвержд','нет данных','ниже нуля','нет полной актуальной сверки','база недоступна','неполная история','последний доступный снимок','ещё не обновлялся')):
+        return 'warning'
+    if text.startswith(('✅','🟢')):
+        return 'positive'
+    if text.startswith(('ОТКРЫТЫЕ ПОЗИЦИИ', 'ИСТОРИЧЕСКАЯ СТАТИСТИКА', 'РАСЧЁТ ','GRID STEP (','TAKE PROFIT (','Размер BUY (','Средний темп GRID:')):
+        return 'copper'
+    if text and all(ch in '─═━-=' for ch in text):return 'copper'
+    return 'light'
 
 
 def color_of(line):
-    if not curses.has_colors() or os.environ.get('NO_COLOR'):
-        return 0
-    text=str(line)
-    if ('убыток' in text.lower() or 'PANIC ALL' in text or 'ниже нуля' in text.lower()
-            or 'недопустим' in text.lower()):
-        return curses.color_pair(3)|curses.A_BOLD
-    if 'Номинал одного ордера' in text:
-        return curses.color_pair(2)|curses.A_BOLD
-    if ('Покрытие вниз' in text or 'Текущий BID' in text
-            or 'от BID' in text or 'Низ сетки' in text):
-        return curses.color_pair(1)
-    if text.startswith(('РАСЧЁТ ', 'GRID STEP (','TAKE PROFIT (','Размер BUY (')):
-        return curses.color_pair(4)|curses.A_BOLD
-    return 0
+    return _brand_attributes()[line_role(line)]
+
+
+def paint_line(scr,y,x,line,attrs,limit=None,*,stats=False):
+    """Presentation only: never infer a financial result or change report text."""
+    line=str(line)
+    funding=re.match(r'^FUNDING: ([+−-])([0-9]+\.[0-9]{6}), ',line) if stats else None
+    if funding:
+        prefix='FUNDING: '
+        sign,magnitude=funding.groups()
+        role=('warning' if line_role(line)=='warning' else 'muted' if not any(c in '123456789' for c in magnitude)
+              else 'positive' if sign=='+' else 'negative')
+        draw(scr,y,x,prefix+'● '+line[len(prefix):],attrs[line_role(line)],limit)
+        if (limit is None or limit>len(prefix)) and x+len(prefix)<scr.getmaxyx()[1]-1:
+            draw(scr,y,x+len(prefix),'●',attrs[role],1)
+        return
+    role=line_role(line)
+    signed_labels=('GRID PROFIT:', 'ИТОГОВЫЙ PnL:', 'Floating PnL:',
+                   'Прибыль за последние 24ч:', 'Профит с одной сделки:', 'Макс. просадка:')
+    stripped=line.lstrip()
+    if role=='light' and stripped.startswith(signed_labels):
+        i=line.index(':')+1; prefix=line[:i]; rest=line[i:]
+        match=re.match(r'\s*([+−-])\$([\d,.]+)',rest)
+        sign_role='light'
+        if match and any(c in '123456789' for c in match[2]):
+            sign_role='positive' if match[1]=='+' else 'negative'
+        draw(scr,y,x,prefix,attrs['copper'] if stripped.startswith(('GRID PROFIT:','ИТОГОВЫЙ PnL:')) else attrs['muted'],limit)
+        n=text_width(prefix)
+        draw(scr,y,x+n,rest,attrs[sign_role],None if limit is None else limit-n)
+        return
+    draw(scr,y,x,line,attrs[role],limit)
 
 
 def put(stdscr,y,text,attribute=0):
-    height,width=stdscr.getmaxyx()
-    if not (0<=y<height and width>4):
-        return
-    text=str(text)
-    try:
-        if (text.lstrip().startswith('Профит с одной сделки:')
-                and not attribute and curses.has_colors()
-                and not os.environ.get('NO_COLOR')):
-            i=text.index(':')+1
-            # Label stays neutral; color ONLY the signed profit amount.
-            prefix=text[:i]
-            rest=text[i:]
-            stdscr.addnstr(y,2,prefix,max(0,width-4))
-            if len(prefix)<width-4:
-                color=(curses.color_pair(3) if '−$' in rest or '-$' in rest
-                       else curses.color_pair(2))|curses.A_BOLD
-                stdscr.addnstr(y,2+len(prefix),rest,max(0,width-4-len(prefix)),color)
-            return
-        stdscr.addnstr(y,2,text,max(0,width-4),attribute or color_of(text))
-    except curses.error:
-        pass
+    if attribute:
+        draw(stdscr,y,2,text,attribute)
+    else:
+        paint_line(stdscr,y,2,text,_brand_attributes())
+
+
+def compact_header(scr,title,attrs):
+    h,w=scr.getmaxyx()
+    if h<3:return 0
+    label=title if title.startswith(BRAND_NAME) else BRAND_NAME+' · '+title
+    if w>=40:
+        draw(scr,0,1,' Lm ',attrs['tile'])
+        draw(scr,0,6,label,attrs['copper'])
+    else:draw(scr,0,1,label,attrs['copper'])
+    draw(scr,1,1,'─'*max(0,w-2),attrs['copper'])
+    return 2
 
 
 def screen(stdscr,title,body,foot='',error=''):
-    stdscr.erase()
-    put(stdscr,1,title,curses.A_BOLD)
-    put(stdscr,2,'='*min(56,max(0,stdscr.getmaxyx()[1]-4)))
-    for i,line in enumerate(body):put(stdscr,4+i,line)
-    y=4+len(body)
-    if error:put(stdscr,y+1,'Ошибка: '+error)
-    put(stdscr,min(stdscr.getmaxyx()[0]-2,y+3),foot)
+    attrs=_brand_attributes();stdscr.erase()
+    h,w=stdscr.getmaxyx()
+    compact_header(stdscr,title,attrs)
+    # Keep the existing form/input row contract. Reserve visible input, error and footer.
+    available=max(0,h-6)
+    if len(body)>available:
+        body=[line for line in body if line]
+        if len(body)>available:
+            body=(body[:1]+['… увеличьте окно терминала']+body[-(available-2):] if available>=3 else body[-available:] if available else [])
+    for i,line in enumerate(body):paint_line(stdscr,3+i,2,line,attrs)
+    y=min(3+len(body),max(0,h-3))
+    if error:draw(stdscr,min(y+1,h-2),2,'Ошибка: '+error,attrs['negative'])
+    if foot:draw(stdscr,h-1,2,foot,attrs['muted'])
     stdscr.refresh()
     return y
 
 
-def _brand_attributes():
-    """Use terminal palette only; never redefine global terminal colors."""
-    neutral = (curses.A_BOLD, curses.A_DIM, curses.A_REVERSE)
-    if os.environ.get('NO_COLOR') or not curses.has_colors():
-        return neutral
-    try:
-        curses.start_color()
-        try:
-            curses.use_default_colors()
-            background = -1
-        except curses.error:
-            background = curses.COLOR_BLACK
-        if curses.COLOR_PAIRS < 8:
-            return neutral
-        # 256-color xterm: warm copper, muted grey, subdued green selection.
-        if curses.COLORS >= 256:
-            colors = ((180, background), (246, background), (255, 22))
-        else:
-            colors = ((curses.COLOR_YELLOW, background),
-                      (curses.COLOR_WHITE, background),
-                      (curses.COLOR_BLACK, curses.COLOR_GREEN))
-        for number, (fg, bg) in enumerate(colors, 5):
-            curses.init_pair(number, fg, bg)
-        return (curses.color_pair(5) | curses.A_BOLD,
-                curses.color_pair(6), curses.color_pair(7) | curses.A_BOLD)
-    except (curses.error, ValueError):
-        return neutral
-
-
-def _brand_menu_screen(stdscr, title, choices, idx, attributes):
-    """Main menu only: compact fallback and viewport keep selection visible."""
-    copper, muted, selected = attributes
-    height, width = stdscr.getmaxyx()
-    stdscr.erase()
-    if height < 4 or width < 8:
-        stdscr.refresh()
-        return
-    def draw(row, text, attr):
-        try:
-            stdscr.addnstr(row, 2, text, width - 4, attr)
-        except curses.error:
-            pass
-
-    if height >= 12 and width >= 38:
-        draw(1, '┌──────┐', copper)
-        draw(2, '│  Lm  │  ' + title, copper)
-        draw(3, '│      │  The Missing Element', copper)
-        draw(4, '└──────┘', copper)
-        start = 6
+def _main_header(scr,attrs):
+    h,w=scr.getmaxyx()
+    version=MANAGER_RELEASE_VERSION
+    if h>=22 and w>=72:
+        tile_width=22; x=27; first=3; start=10
+        tile=[' '+TILE_NUMBER,'','    █','    █    █▀▀█▀▀█','    █▄▄▄ █  █  █','',
+              '    '+BRAND_NAME,'    ['+version+']']
+    elif h>=12 and w>=40:
+        tile_width=11;x=16;first=1;start=5
+        tile=[' '+TILE_NUMBER,'    Lm',' ['+version+']']
     else:
-        draw(0, 'Lm · ' + title, copper)
-        if height >= 6:
-            draw(1, 'The Missing Element', muted)
-            start = 3
-        else:
-            start = 1
-    footer = height - 2
-    capacity = max(1, footer - start)
-    offset = max(0, min(idx - capacity + 1, len(choices) - capacity))
-    for row, i in enumerate(range(offset, min(len(choices), offset + capacity)), start):
-        label = ('❯ ' if i == idx else '  ') + choices[i]
-        draw(row, label, selected if i == idx else curses.A_NORMAL)
-        if i == idx:
-            try:
-                stdscr.chgat(row, 2, width - 4, selected)
-            except curses.error:
-                pass
-    if offset or offset + capacity < len(choices):
-        foot = f'{idx+1}/{len(choices)} · ↑ ↓ · Enter · Esc'
-    else:
-        foot = '↑ ↓ — выбор    Enter — подтвердить    Esc — назад'
-    draw(footer, foot, muted)
+        draw(scr,0,2,'Lm · '+BRAND_NAME+' v'+version,attrs['copper'])
+        return 2 if h>=5 else 1
+    if any(text_width(row)>tile_width for row in tile) or text_width(BRAND_NAME+' v'+version)>w-1-x:
+        draw(scr,0,2,'Lm · '+BRAND_NAME+' v'+version,attrs['copper'])
+        return 2
+    for y,row in enumerate(tile,1):
+        draw(scr,y,2,row.ljust(tile_width),attrs['tile'],tile_width)
+    draw(scr,first,x,BRAND_NAME,attrs['copper'])
+    draw(scr,first,x+len(BRAND_NAME)+1,'v'+version,attrs['muted'])
+    if text_width(TAGLINE_SHORT)<=w-1-x:
+        draw(scr,first+1,x,TAGLINE_SHORT,attrs['light'])
+    for line in (ENGINE_LINE,ENGINE_LINE_SHORT):
+        if text_width(line)<=w-1-x:
+            draw(scr,first+2,x,line,attrs['muted']);break
+    draw(scr,start-1,2,'─'*max(0,w-4),attrs['copper'])
+    return start
+
+
+def _brand_menu_screen(stdscr,title,choices,idx,attributes,*,branded=True,body=(),body_scroll=0,summary=()):
+    attrs=attributes;h,w=stdscr.getmaxyx();stdscr.erase()
+    if h<4 or w<8:
+        stdscr.refresh();return 0
+    start=_main_header(stdscr,attrs) if branded else compact_header(stdscr,title,attrs)+1
+    footer=h-1
+    start=min(start,footer-1)
+    # Preview is scrollable separately; never hide the current selection behind it.
+    body=list(body or [])
+    preview_room=min(len(body),max(0,footer-start-min(len(choices),3)-1))
+    body_max=max(0,len(body)-preview_room)
+    body_scroll=min(max(0,body_scroll),body_max)
+    for row,line in enumerate(body[body_scroll:body_scroll+preview_room],start):
+        paint_line(stdscr,row,2,line,attrs)
+    start+=preview_room+bool(preview_room)
+    capacity=max(1,footer-start)
+    panel_width=max(34,max((text_width(line)+4 for line in summary),default=0))
+    panel_x=w-panel_width-2
+    use_panel=(branded and summary and w>=100 and capacity>=len(summary)+2
+               and panel_x>=max(42,max((text_width(choice)+6 for choice in choices),default=0)))
+    menu_width=panel_x-4 if use_panel else None
+    if use_panel:
+        border=attrs['copper']
+        heading=' Система '
+        draw(stdscr,start,panel_x,'┌'+heading+'─'*(panel_width-2-len(heading))+'┐',border)
+        for n,line in enumerate(summary,1):
+            y=start+n
+            draw(stdscr,y,panel_x,'│',border,1)
+            paint_line(stdscr,y,panel_x+2,line,attrs,panel_width-4)
+            draw(stdscr,y,panel_x+panel_width-1,'│',border,1)
+        draw(stdscr,start+len(summary)+1,panel_x,'└'+'─'*(panel_width-2)+'┘',border)
+    offset=max(0,min(idx-capacity+1,len(choices)-capacity))
+    for row,i in enumerate(range(offset,min(len(choices),offset+capacity)),start):
+        if i==idx:selected_row(stdscr,row,2,'❯ '+choices[i],attrs,menu_width)
+        else:paint_line(stdscr,row,2,'  '+choices[i],attrs,menu_width)
+    foot='↑ ↓ — выбор · Enter · Esc'
+    if offset or offset+capacity<len(choices):foot=f'{idx+1}/{len(choices)} · '+foot
+    if body_max:foot=(f'PgUp/PgDn · {body_scroll+1}/{len(body)} · '+foot if preview_room else 'Увеличьте окно для просмотра данных · Esc')
+    draw(stdscr,footer,2,foot,attrs['muted'])
     stdscr.refresh()
+    return body_max
 
 
-def menu(stdscr,title,choices,body=None,timed=False,*,branded=False):
-    idx=0
-    attributes=_brand_attributes() if branded else None
-    if timed:
-        stdscr.timeout(1000)
+def menu(stdscr,title,choices,body=None,timed=False,*,branded=False,summary=()):
+    idx=0;body_scroll=0;attributes=_brand_attributes()
+    if timed:stdscr.timeout(1000)
     try:
         while True:
             content=body() if callable(body) else body
-            text=list(content or [])+['']
-            text.extend(('❯ ' if i==idx else '  ')+x for i,x in enumerate(choices))
-            if branded:
-                _brand_menu_screen(stdscr,title,choices,idx,attributes)
-            else:
-                screen(stdscr,title,text,foot='↑ ↓ — выбор    Enter — подтвердить    Esc — назад')
-            try:
-                key=stdscr.get_wch()
+            body_max=_brand_menu_screen(stdscr,title,choices,idx,attributes,
+                branded=branded,body=content,body_scroll=body_scroll,summary=summary)
+            body_scroll=min(body_scroll,body_max)
+            try:key=stdscr.get_wch()
             except curses.error:
-                if timed:
-                    continue
+                if timed:continue
                 raise
             if key in (curses.KEY_UP,'k'):idx=(idx-1)%len(choices)
             elif key in (curses.KEY_DOWN,'j'):idx=(idx+1)%len(choices)
-            elif key in ('\n','\r',curses.KEY_ENTER):return idx
+            elif key==curses.KEY_NPAGE:body_scroll=min(body_max,body_scroll+1)
+            elif key==curses.KEY_PPAGE:body_scroll=max(0,body_scroll-1)
+            elif key in ('\n','\r',curses.KEY_ENTER):
+                h,w=stdscr.getmaxyx()
+                if h>=4 and w>=8:return idx
             elif key=='\x1b':return None
     finally:
-        if timed:
-            stdscr.timeout(-1)
+        if timed:stdscr.timeout(-1)
 
 
 def numeric_input(stdscr,title,lines,validate,initial=''):

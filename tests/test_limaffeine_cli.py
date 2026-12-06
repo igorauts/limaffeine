@@ -75,7 +75,8 @@ class CLIContract(unittest.TestCase):
             manager.interactive_main(str(paths.ACCOUNT_ENV))
             self.assertEqual(menu.call_args.args[1], 'Limaffeine v'+RELEASE_VERSION)
             self.assertIn('Выход',menu.call_args.args[2])
-            self.assertEqual(menu.call_args.kwargs, {'branded':True})
+            self.assertTrue(menu.call_args.kwargs['branded'])
+            self.assertIn('Ботов вне архива: 0',menu.call_args.kwargs['summary'])
 
     def test_user_facing_lookup_hint(self):
         with mock.patch.object(manager,'load_registry',return_value={}):
@@ -111,71 +112,81 @@ class CLIContract(unittest.TestCase):
             self.assertIn('missing or incomplete',proc.stderr)
 
 class BrandedMenuContract(unittest.TestCase):
-    def screen(self, height=24, width=80, keys=()):
-        scr = mock.Mock()
-        scr.getmaxyx.return_value = (height, width)
-        scr.get_wch.side_effect = keys
+    def screen(self,height=30,width=100,keys=()):
+        scr=mock.Mock();scr.getmaxyx.return_value=(height,width)
+        scr.get_wch.side_effect=keys
         return scr
 
-    def test_logo_title_and_selected_row(self):
-        scr = self.screen()
-        setup._brand_menu_screen(scr, 'Limaffeine v'+RELEASE_VERSION,
-                                 ['Создать бота', 'Выход'], 0, (11, 12, 13))
-        writes = [call.args for call in scr.addnstr.call_args_list]
-        self.assertIn((1, 2, '┌──────┐', 76, 11), writes)
-        self.assertIn((2, 2, '│  Lm  │  Limaffeine v'+RELEASE_VERSION, 76, 11), writes)
-        self.assertIn((3, 2, '│      │  The Missing Element', 76, 11), writes)
-        self.assertIn((6, 2, '❯ Создать бота', 76, 13), writes)
-        scr.chgat.assert_called_once_with(6, 2, 76, 13)
+    def attrs(self):
+        return {name:i*256 for i,name in enumerate(('copper','light','muted','selected','tile','positive','negative','warning'),1)}
 
-    def test_compact_viewport_shows_selected_tail(self):
-        scr = self.screen(8, 24)
-        choices = ['bot '+str(n) for n in range(30)] + ['Выход']
-        setup._brand_menu_screen(scr, 'Limaffeine v'+RELEASE_VERSION,
-                                 choices, 30, (11, 12, 13))
-        writes = [call.args for call in scr.addnstr.call_args_list]
-        self.assertTrue(any('❯ Выход' == x[2] and x[4] == 13 for x in writes))
-        self.assertTrue(all(0 <= x[0] < 8 and x[3] == 20 for x in writes))
-        self.assertTrue(any('31/31' in x[2] for x in writes))
+    def render(self,h,w,choices=('Создать бота','Выход'),idx=0,**kw):
+        scr=self.screen(h,w);attrs=self.attrs()
+        setup._brand_menu_screen(scr,'Limaffeine v'+RELEASE_VERSION,choices,idx,attrs,**kw)
+        writes=[c.args for c in scr.addnstr.call_args_list]
+        for y,x,text,n,attr in writes:
+            self.assertTrue(0<=y<h and x+setup.text_width(text)<=w-1,(y,x,text,w))
+        return writes
+
+    def test_full_tile_and_header(self):
+        a=self.attrs();writes=self.render(30,100)
+        tile=[(y,text) for y,x,text,n,attr in writes if attr==a['tile']]
+        self.assertEqual(len(tile),8)
+        self.assertTrue(all(len(text)==22 for y,text in tile))
+        self.assertEqual(tile[0],(1,' 512'.ljust(22)))
+        self.assertEqual(tile[-1],(8,('    ['+RELEASE_VERSION+']').ljust(22)))
+        self.assertTrue(any(y==3 and x==27 and text=='Limaffeine' for y,x,text,n,attr in writes))
+        self.assertTrue(any(y==4 and text==setup.TAGLINE_SHORT for y,x,text,n,attr in writes))
+        self.assertTrue(any(y==10 and text.startswith('❯ Создать бота') and attr==a['selected'] for y,x,text,n,attr in writes))
+
+    def test_adaptive_sizes(self):
+        for h,w,expected in [(22,72,8),(22,79,8),(30,71,3),(21,100,3),(12,40,3),(12,39,0),(11,100,0),(4,24,0)]:
+            with self.subTest(h=h,w=w):
+                writes=self.render(h,w)
+                self.assertEqual(sum(attr==self.attrs()['tile'] for y,x,text,n,attr in writes),expected)
+                self.assertTrue(any(text.startswith('❯ ') for y,x,text,n,attr in writes))
+        for width,line in [(72,setup.ENGINE_LINE_SHORT),(79,setup.ENGINE_LINE)]:
+            self.assertTrue(any(text==line for y,x,text,n,attr in self.render(22,width)))
+
+    def test_selected_tail_and_preview(self):
+        choices=['bot '+str(n) for n in range(30)]+['Выход']
+        for h,w in [(8,24),(22,72),(12,40)]:
+            writes=self.render(h,w,choices,30)
+            self.assertTrue(any(text.strip()=='❯ Выход' and attr==self.attrs()['selected'] for y,x,text,n,attr in writes))
+        writes=self.render(12,60,['OK','Back'],1,branded=False,body=['preview '+str(i) for i in range(20)],body_scroll=5)
+        self.assertTrue(any(text=='preview 5' for y,x,text,n,attr in writes))
+        self.assertTrue(any(text.strip()=='❯ Back' for y,x,text,n,attr in writes))
+
+    def test_summary_panel_only_when_room(self):
+        summary=['Ботов вне архива: 1','Telegram: РАБОТАЕТ']
+        self.assertTrue(any('Ботов вне архива: 1'==t for y,x,t,n,a in self.render(30,120,summary=summary)))
+        self.assertFalse(any('Ботов вне архива: 1'==t for y,x,t,n,a in self.render(30,72,summary=summary)))
 
     def test_navigation_wrap_and_escape(self):
-        for keys, expected in [([curses.KEY_UP, '\n'], 2),
-                               ([curses.KEY_DOWN, '\n'], 1),
-                               (['\x1b'], None)]:
-            with self.subTest(keys=keys), mock.patch.object(setup, '_brand_attributes', return_value=(1,2,3)):
-                self.assertEqual(setup.menu(self.screen(keys=keys), 'Limaffeine',
-                                            ['one','two','three'], branded=True), expected)
+        for keys,expected in [([curses.KEY_UP,'\n'],2),([curses.KEY_DOWN,'\n'],1),(['\x1b'],None)]:
+            with self.subTest(keys=keys),mock.patch.object(setup,'_brand_attributes',return_value=self.attrs()):
+                self.assertEqual(setup.menu(self.screen(keys=keys),'Limaffeine',['one','two','three'],branded=True),expected)
 
     def test_no_color_and_palette_failure(self):
-        expected = (curses.A_BOLD, curses.A_DIM, curses.A_REVERSE)
-        with mock.patch.dict(setup.os.environ, {'NO_COLOR':'1'}), \
-             mock.patch.object(curses, 'start_color') as start:
-            self.assertEqual(setup._brand_attributes(), expected)
-            start.assert_not_called()
-        with mock.patch.dict(setup.os.environ, {}, clear=True), \
-             mock.patch.object(curses, 'has_colors', return_value=True), \
-             mock.patch.object(curses, 'start_color', side_effect=curses.error):
-            self.assertEqual(setup._brand_attributes(), expected)
+        with mock.patch.dict(setup.os.environ,{'NO_COLOR':''}),mock.patch.object(curses,'start_color') as start:
+            self.assertEqual(setup._brand_attributes()['tile'],curses.A_REVERSE);start.assert_not_called()
+        with mock.patch.dict(setup.os.environ,{},clear=True),mock.patch.object(curses,'has_colors',return_value=True),mock.patch.object(curses,'start_color',side_effect=curses.error):
+            self.assertEqual(setup._brand_attributes()['selected'],curses.A_REVERSE)
 
-    def test_256_and_8_color_terminal(self):
-        for count, expected in [(256, [(5,180,-1),(6,246,-1),(7,255,22)]),
-                                (8, [(5,curses.COLOR_YELLOW,-1),(6,curses.COLOR_WHITE,-1),
-                                     (7,curses.COLOR_BLACK,curses.COLOR_GREEN)])]:
-            with self.subTest(colors=count), mock.patch.dict(setup.os.environ, {}, clear=True), \
-                 mock.patch.object(curses, 'has_colors', return_value=True), \
-                 mock.patch.object(curses, 'start_color'), mock.patch.object(curses, 'use_default_colors'), \
-                 mock.patch.object(curses, 'COLORS', count, create=True), \
-                 mock.patch.object(curses, 'COLOR_PAIRS', 8, create=True), \
-                 mock.patch.object(curses, 'color_pair', side_effect=lambda n:n*256), \
-                 mock.patch.object(curses, 'init_pair') as init:
-                setup._brand_attributes()
-                self.assertEqual([c.args for c in init.call_args_list], expected)
+    def test_palette_256_8_and_limited_pairs(self):
+        for count,pairs in [(256,64),(8,64),(256,3)]:
+            with self.subTest(count=count,pairs=pairs),mock.patch.dict(setup.os.environ,{},clear=True),mock.patch.object(curses,'has_colors',return_value=True),mock.patch.object(curses,'start_color'),mock.patch.object(curses,'use_default_colors'),mock.patch.object(curses,'COLORS',count,create=True),mock.patch.object(curses,'COLOR_PAIRS',pairs,create=True),mock.patch.object(curses,'color_pair',side_effect=lambda n:n*256),mock.patch.object(curses,'init_pair') as init:
+                attrs=setup._brand_attributes()
+                self.assertEqual(len(init.call_args_list),min(8,pairs-1))
+                if count==256 and pairs>=9:
+                    self.assertEqual([c.args for c in init.call_args_list],[(1,180,-1),(2,254,-1),(3,246,-1),(4,255,22),(5,234,180),(6,77,-1),(7,167,-1),(8,214,-1)])
+                if pairs==3:self.assertEqual(attrs['tile'],curses.A_REVERSE)
+                if count==8:self.assertTrue(attrs['tile'] & curses.A_REVERSE)
 
-    def test_existing_menu_keeps_original_renderer(self):
+    def test_submenu_uses_same_renderer(self):
         scr=self.screen(keys=['\n'])
-        with mock.patch.object(setup, 'screen') as old, mock.patch.object(setup, '_brand_attributes') as brand:
+        with mock.patch.object(setup,'_brand_attributes',return_value=self.attrs()):
             self.assertEqual(setup.menu(scr,'Account',['Exit']),0)
-            old.assert_called_once()
-            brand.assert_not_called()
+        self.assertTrue(any(c.args[2].strip()=='❯ Exit' and c.args[4]==self.attrs()['selected'] for c in scr.addnstr.call_args_list))
 
 if __name__=='__main__': unittest.main()

@@ -1197,6 +1197,8 @@ def _account_detail_menu(scr, initial):
     idx=0
     scroll=0
     scr.timeout(1000)
+    attrs=wizard._brand_attributes()
+    maximum=0
     try:
         while True:
             lines=format_account(*data)
@@ -1208,19 +1210,19 @@ def _account_detail_menu(scr, initial):
                 _put(scr,0,0,'Увеличьте окно терминала',max(0,w-1))
                 scr.refresh()
             else:
-                _put(scr,0,1,'Limaffeine — Управление аккаунтом',w-2)
-                _put(scr,1,1,'═'*(w-2),w-2)
+                wizard.compact_header(scr,'Limaffeine — Управление аккаунтом',attrs)
                 room=max(1,h-8)
                 maximum=max(0,len(lines)-room)
                 scroll=min(max(scroll,0),maximum)
                 for row,line in enumerate(lines[scroll:scroll+room]):
-                    _put(scr,2+row,1,line,w-2)
+                    wizard.paint_line(scr,2+row,1,line,attrs)
                 if maximum:
                     _put(scr,h-6,1,f'Данные: {scroll+1}–{min(len(lines),scroll+room)} '
                                      f'из {len(lines)} (PgUp/PgDn)',w-2)
                 for j,label in enumerate(('Обновить данные','Вернуться')):
-                    _put(scr,h-4+j,1,('❯ ' if idx==j else '  ')+label,w-2)
-                _put(scr,h-1,1,'↑ ↓ — выбор    Enter — действие    PgUp/PgDn — прокрутка    Esc — назад',w-2)
+                    if idx==j:wizard.selected_row(scr,h-4+j,1,'❯ '+label,attrs)
+                    else:wizard.paint_line(scr,h-4+j,1,'  '+label,attrs)
+                wizard.draw(scr,h-1,1,'↑ ↓ — выбор · Enter · PgUp/PgDn · Esc',attrs['muted'])
                 scr.refresh()
             try:
                 key=scr.get_wch()
@@ -1674,76 +1676,54 @@ def cmd_logs(name,follow=False):
     run(args,check=False)
 
 
-def _put(scr, y, x, text, width):
-    """Curses-safe output even after terminal resize or on narrow SSH windows."""
-    if width <= 0:
-        return
-    try:
-        scr.addnstr(y, x, text, width)
-    except curses.error:
-        pass
+def _put(scr,y,x,text,width):
+    wizard.draw(scr,y,x,text,limit=width)
 
 
-def _viewer_frame(scr, title, lines, scroll, footer, live=False, paint_stats=False):
-    h, w = scr.getmaxyx()
-    scr.erase()
-    if h < 5 or w < 24:
-        _put(scr, 0, 0, 'Увеличьте окно терминала', max(0, w - 1))
-        scr.refresh()
-        return 0, 0
-    if not paint_stats:
-        _put(scr, 0, 1, title, w - 2)
-        _put(scr, 1, 1, '═' * max(0, w - 2), w - 2)
-    room = max(1, h - (2 if paint_stats else 4))
-    maximum = max(0, len(lines) - room)
-    scroll = min(max(scroll, 0), maximum)
-    first = max(0, len(lines) - room - scroll) if live else min(scroll, maximum)
-    for j, line in enumerate(lines[first:first + room]):
-        if not paint_stats:
-            _put(scr, j + 2, 1, line, w - 2)
-            continue
-        # Funding is a presentation-only indicator: do not color the text.
-        funding_match = re.match(r'^FUNDING: ([+−-])([0-9]+\.[0-9]{6}), ', line)
-        if funding_match:
-            prefix = 'FUNDING: '
-            line = prefix + '● ' + line[len(prefix):]
-            _put(scr, j, 1, line, w - 2)
-            if curses.has_colors():
-                try:
-                    sign, magnitude = funding_match.groups()
-                    if not any(ch in '123456789' for ch in magnitude):
-                        dot_attr = curses.A_DIM
-                    else:
-                        curses.start_color()
-                        curses.use_default_colors()
-                        curses.init_pair(1,curses.COLOR_GREEN,-1)
-                        curses.init_pair(2,curses.COLOR_RED,-1)
-                        dot_attr = curses.color_pair(1 if sign == '+' else 2)
-                    scr.chgat(j, 1 + len(prefix), 1, dot_attr)
-                except (curses.error, ValueError):
-                    pass
-            continue
-        attribute=curses.A_NORMAL
-        if line.startswith(('GRID PROFIT:', 'ИТОГОВЫЙ PnL:')):
-            attribute |= curses.A_BOLD
-        if curses.has_colors() and line.startswith((
-                'GRID PROFIT:', 'ИТОГОВЫЙ PnL:',
-                'Floating PnL:', 'Макс. просадка:')):
-            try:
-                curses.start_color()
-                curses.use_default_colors()
-                curses.init_pair(1,curses.COLOR_GREEN,-1)
-                curses.init_pair(2,curses.COLOR_RED,-1)
-                content=line.split(':',1)[1] if ':' in line else line
-                attribute |= curses.color_pair(2 if '−$' in content else 1)
-            except (curses.error,ValueError):pass
-        try:
-            scr.addnstr(j+(0 if paint_stats else 2),1,line,max(0,w-2),attribute)
-        except (curses.error,TypeError):
-            _put(scr,j+(0 if paint_stats else 2),1,line,w-2)
-    _put(scr, h - 1, 1, footer, w - 2)
-    scr.refresh()
-    return scroll, maximum
+def _viewer_frame(scr,title,lines,scroll,footer,live=False,paint_stats=False):
+    h,w=scr.getmaxyx();scr.erase();attrs=wizard._brand_attributes()
+    if h<5 or w<24:
+        wizard.draw(scr,0,0,'Увеличьте окно терминала',attrs['warning'])
+        scr.refresh();return 0,0
+    start=wizard.compact_header(scr,title,attrs)
+    room=max(1,h-start-2)
+    # Wide structured statistics use two columns of existing report sections.
+    # Legacy/terminal/warning-only reports remain in original order in one column.
+    structured=(paint_stats and w>=106 and any(line.startswith('GRID PROFIT:') for line in lines)
+                and any(line.startswith('ИТОГОВЫЙ PnL:') for line in lines)
+                and any(line.startswith('Средний темп GRID:') for line in lines)
+                and not any('ИСТОРИЧЕСКАЯ СТАТИСТИКА' in line for line in lines))
+    def wrap(source,width):
+        rows=[]
+        for line in source:
+            line=line.expandtabs(4)
+            if paint_stats and wizard.text_width(line)>width:
+                while line:
+                    part=wizard.clip_cells(line,width)
+                    if not part:break
+                    rows.append(part);line=line[len(part):]
+            else:rows.append(line)
+        return rows
+    if structured:
+        # Split at a real section boundary; never derive new metrics or drop rows.
+        split=next(i for i,line in enumerate(lines) if line.startswith('Прибыль за последние 24ч:')) if any(line.startswith('Прибыль за последние 24ч:') for line in lines) else len(lines)
+        left_width=(w-5)//2;right_x=left_width+4;right_width=w-1-right_x
+        left=wrap(lines[:split],left_width);right=wrap(lines[split:],right_width)
+        columns=[(1,left_width,left),(right_x,right_width,right)]
+    else:columns=[(1,w-3,wrap(lines,w-3))]
+    maximum=max(0,max(len(rows) for _,_,rows in columns)-room)
+    scroll=min(max(scroll,0),maximum)
+    for x,width,rows in columns:
+        first=max(0,len(rows)-room-scroll) if live else scroll
+        for j,line in enumerate(rows[first:first+room],start):
+            if paint_stats and not line:
+                wizard.draw(scr,j,x,'─'*width,attrs['copper'],width)
+            else:wizard.paint_line(scr,j,x,line,attrs,width,stats=paint_stats)
+    if structured:
+        for y in range(start,start+room):wizard.draw(scr,y,left_width+2,'│',attrs['copper'],1)
+    wizard.draw(scr,h-2,1,'─'*max(0,w-2),attrs['copper'])
+    wizard.draw(scr,h-1,1,footer,attrs['muted'])
+    scr.refresh();return scroll,maximum
 
 
 def stats_screen(scr, name):
@@ -2135,11 +2115,16 @@ def interactive_main(env_file):
                 return '🟡 '+mode
             return '🟢 RUN'
         titles=[f'{_live_label(n)} {n} — {_display_description(live[n])}' for n in names]
+        telegram_label=telegram_monitor_label()
         titles.extend(['➕ Создать бота','📦 Архив',
-                       '📱 Telegram-монитор: '+telegram_monitor_label(),
+                       '📱 Telegram-монитор: '+telegram_label,
                        '🔎 Reader Diagnostics (весь аккаунт)',
                        '⚙️   Управление аккаунтом','Выход'])
-        i=curses.wrapper(lambda s:wizard.menu(s,'Limaffeine v'+RELEASE_VERSION,titles,branded=True))
+        # Existing local display evidence only; never imply a verified account snapshot.
+        summary=['Ботов вне архива: '+str(len(live)), 'В архиве: '+str(len(archive)),
+                 'Telegram: '+telegram_label, 'Биржа: OKX']
+        if warnings:summary.append('⚠ Реестр: есть предупреждения')
+        i=curses.wrapper(lambda s:wizard.menu(s,'Limaffeine v'+RELEASE_VERSION,titles,branded=True,summary=summary))
         if i is None or i==len(titles)-1:return
         if i<len(names):
             interactive_bot_menu(names[i]);continue

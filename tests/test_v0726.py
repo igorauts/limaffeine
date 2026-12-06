@@ -124,12 +124,20 @@ with tempfile.TemporaryDirectory() as td:
     assert len(called)==2  # no replay; cursor advanced
 print('PASS 0726 Telegram: legacy mismatch outbox purged; observer retained; critical alarms preserved')
 
-manager=(ROOT/'okxbot.py').read_text(encoding='utf-8')
-start=manager.index("if curses.has_colors() and line.startswith((")
-fragment=manager[start:start+230]
-assert 'GRID PROFIT:' in fragment and 'ИТОГОВЫЙ PnL:' in fragment
-assert 'Floating PnL:' in fragment and 'Макс. просадка:' in fragment
-assert 'LIMIT TP:' not in fragment and 'MARKET TP:' not in fragment
-assert 'Partial MARKET Exit:' not in fragment
+# Preserve the original neutral split and signed summary semantics while the
+# presentation has moved to the shared theme. Test rendered values, not source spelling.
+import okx_setup as setup
+class ThemeScreen:
+    def __init__(self):self.rows=[]
+    def getmaxyx(self):return (24,100)
+    def addnstr(self,y,x,text,n,attr):self.rows.append((text[:n],attr))
+attrs={name:i for i,name in enumerate(('copper','light','muted','selected','tile','positive','negative','warning'),1)}
+for label in ('GRID PROFIT:', 'ИТОГОВЫЙ PnL:', 'Floating PnL:', 'Макс. просадка:'):
+    for value,role in ((' +$1.00','positive'),(' −$1.00','negative')):
+        scr=ThemeScreen();setup.paint_line(scr,1,1,label+value,attrs,stats=True)
+        assert (value,attrs[role]) in scr.rows
+for label in ('LIMIT TP:', 'MARKET TP:', 'Partial MARKET Exit:'):
+    scr=ThemeScreen();setup.paint_line(scr,1,1,label+' +$1.00',attrs,stats=True)
+    assert scr.rows==[(label+' +$1.00',attrs['light'])]
 print('PASS 0726 terminal colors: TP split neutral; GRID/total/floating/DD retained')
 print('OFFLINE v0.7.26 FOCUSED PASS — no OKX, services or LIVE files accessed')
