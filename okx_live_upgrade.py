@@ -66,7 +66,7 @@ def json_read(path):
     return o
 
 
-def atomic_replace_file(src, dst):
+def atomic_replace_file(src, dst, *, mode=None):
     src=check_file(src);dst=Path(dst)
     if dst.is_symlink() or not dst.parent.is_dir():fail('Unsafe destination '+str(dst))
     fd,tmp=tempfile.mkstemp(dir=dst.parent,prefix='.okx-upgrade-')
@@ -74,7 +74,7 @@ def atomic_replace_file(src, dst):
         with os.fdopen(fd,'wb') as out,src.open('rb') as inp:
             shutil.copyfileobj(inp,out)
             out.flush();os.fsync(out.fileno())
-        os.chmod(tmp, src.stat().st_mode & 0o777)
+        os.chmod(tmp, (src.stat().st_mode & 0o777) if mode is None else mode)
         os.replace(tmp,dst)
         dfd=os.open(dst.parent,os.O_RDONLY | os.O_DIRECTORY)
         try:os.fsync(dfd)
@@ -128,6 +128,31 @@ def allowed_package_member(name):
         return False
     if name.startswith('.') and name not in ('.gitignore', '.env.example'):
         return False
+    # Public presentation assets only; never runtime modules or private data.
+    if parts[0]=='assets':
+        return name in (
+            'assets/branding/RIGHTS.md',
+            'assets/branding/horizontal-outline.png',
+            'assets/branding/horizontal-outline.svg',
+            'assets/branding/horizontal-solid.png',
+            'assets/branding/horizontal-solid.svg',
+            'assets/branding/logo-dark.png',
+            'assets/branding/logo-dark.svg',
+            'assets/branding/logo-filled.png',
+            'assets/branding/logo-filled.svg',
+            'assets/branding/logo-minimal-256.png',
+            'assets/branding/logo-minimal.png',
+            'assets/branding/logo-minimal.svg',
+            'assets/branding/logo-outline.png',
+            'assets/branding/logo-outline.svg',
+            'assets/branding/readme-banner.png',
+            'assets/branding/readme-banner.svg',
+            'assets/branding/social-preview.png',
+            'assets/branding/social-preview.svg',
+            'assets/screenshots/bot-management.png',
+            'assets/screenshots/main-menu.png',
+            'assets/screenshots/statistics.png',
+        )
     if len(parts) == 1:
         return True
     if len(parts) == 2 and parts[0] in ('tests', 'historical'):
@@ -206,6 +231,8 @@ def stage_check():
             if (z.getinfo(name).create_system==3 and
                     (z.getinfo(name).external_attr >> 16) & 0o170000 != 0o100000):
                 fail('Non-regular ZIP entry: '+name)
+            if name.startswith('assets/') and (z.getinfo(name).create_system!=3 or (z.getinfo(name).external_attr>>16)&0o7777!=0o644):
+                fail('Unexpected public asset mode: '+name)
             if (STAGE/name).is_symlink():fail('Stage file symlink: '+name)
             if sha256(STAGE/name)!=hashlib.sha256(z.read(name)).hexdigest():
                 fail('Staging/ZIP mismatch: '+name)
@@ -647,12 +674,18 @@ def install_shared():
     # Copy only byte/mode changes; unchanged pinned engine/Reader files retain their inode.
     import stat
     changed=[]
+    target_modes={}
     for name in to_copy:
         dst=SHARED/name
         if dst.is_symlink():fail('Unsafe shared destination: '+name)
-        if not dst.exists():changed.append(name);continue
+        canonical=0o700 if name=='okxbot.py' else 0o600
+        compatible=(canonical,0o755 if canonical==0o700 else 0o644)
+        if not dst.exists():
+            target_modes[name]=canonical;changed.append(name);continue
         check_file(dst)
-        if sha256(dst)!=sha256(STAGE/name) or stat.S_IMODE(dst.stat().st_mode)!=stat.S_IMODE((STAGE/name).stat().st_mode):
+        actual=stat.S_IMODE(dst.stat().st_mode)
+        target_modes[name]=actual if actual in compatible else canonical
+        if sha256(dst)!=sha256(STAGE/name) or actual!=target_modes[name]:
             changed.append(name)
     (dest/'old').mkdir(mode=0o700)
     old_exists=[]
@@ -663,13 +696,14 @@ def install_shared():
             old_exists.append(name)
     (dest/'old_existing.json').write_text(json.dumps(old_exists))
     try:
-        for name in changed:atomic_replace_file(STAGE/name,SHARED/name)
+        for name in changed:atomic_replace_file(STAGE/name,SHARED/name,mode=target_modes[name])
         for name in retired:
             if sha256(check_file(SHARED/name))!=inventory['retire_shared'][name]:
                 fail('Retired file changed during install: '+name)
             (SHARED/name).unlink()
         for name in to_copy:
             if sha256(STAGE/name)!=sha256(SHARED/name):fail('Shared content mismatch: '+name)
+            if stat.S_IMODE((SHARED/name).stat().st_mode)!=target_modes[name]:fail('Shared mode mismatch: '+name)
         from okx_source_attestation import verify_bundle
         verify_bundle(SHARED)
         from okx_dependency_attestation import verify

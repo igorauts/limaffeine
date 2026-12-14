@@ -88,6 +88,28 @@ class ReleaseSafety(unittest.TestCase):
             self.assertFalse(U.allowed_package_member(name))
             self.assertFalse(verifier_member_allowed(name))
 
+    def test_public_assets_are_explicit_and_non_executable(self):
+        for name in ('assets/branding/readme-banner.svg','assets/branding/RIGHTS.md',
+                     'assets/screenshots/main-menu.png'):
+            self.assertTrue(verifier_member_allowed(name))
+            self.assertTrue(U.allowed_package_member(name))
+        for name in ('assets/branding/unreviewed.svg','assets/branding/evil.py',
+                     'assets/screenshots/account.env','assets/screenshots/../main-menu.png',
+                     'assets/branding//readme-banner.svg','assets/branding/.hidden.png'):
+            self.assertFalse(verifier_member_allowed(name),name)
+            self.assertFalse(U.allowed_package_member(name),name)
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'test.zip'
+            for mode in (0o644,0o755):
+                with zipfile.ZipFile(p,'w') as z:
+                    inf=zipfile.ZipInfo('assets/branding/readme-banner.svg')
+                    inf.create_system=3;inf.external_attr=(stat.S_IFREG|mode)<<16
+                    z.writestr(inf,b'<svg/>')
+                with zipfile.ZipFile(p) as z:
+                    if mode==0o644:verify_member_types(z)
+                    else:
+                        with self.assertRaisesRegex(ValueError,'public asset mode'):verify_member_types(z)
+
     def test_zip_member_types_must_be_regular(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/'z.zip'

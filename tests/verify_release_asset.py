@@ -15,6 +15,31 @@ def allowed_package_member(name):
         return False
     if name.startswith('.') and name not in ('.gitignore','.env.example'):
         return False
+    # Public presentation assets only; never runtime modules or private data.
+    if parts[0]=='assets':
+        return name in (
+            'assets/branding/RIGHTS.md',
+            'assets/branding/horizontal-outline.png',
+            'assets/branding/horizontal-outline.svg',
+            'assets/branding/horizontal-solid.png',
+            'assets/branding/horizontal-solid.svg',
+            'assets/branding/logo-dark.png',
+            'assets/branding/logo-dark.svg',
+            'assets/branding/logo-filled.png',
+            'assets/branding/logo-filled.svg',
+            'assets/branding/logo-minimal-256.png',
+            'assets/branding/logo-minimal.png',
+            'assets/branding/logo-minimal.svg',
+            'assets/branding/logo-outline.png',
+            'assets/branding/logo-outline.svg',
+            'assets/branding/readme-banner.png',
+            'assets/branding/readme-banner.svg',
+            'assets/branding/social-preview.png',
+            'assets/branding/social-preview.svg',
+            'assets/screenshots/bot-management.png',
+            'assets/screenshots/main-menu.png',
+            'assets/screenshots/statistics.png',
+        )
     if len(parts)==1:return True
     if len(parts)==2 and parts[0] in ('tests','historical'):return True
     if len(parts)==3 and parts[:2]==('tests','legacy') and parts[2] in ('__init__.py','single_transition_upgrader.py','okx_shared_runtime_deploy.py'):
@@ -80,6 +105,8 @@ def verify_member_types(z):
         mode=(info.external_attr>>16)
         if info.create_system!=3 or stat.S_IFMT(mode)!=stat.S_IFREG:
             raise ValueError('Non-regular ZIP entry: '+name)
+        if name.startswith('assets/') and stat.S_IMODE(mode)!=0o644:
+            raise ValueError('Unexpected public asset mode: '+name)
         if info.file_size > 6_000_000:
             raise ValueError('Oversized ZIP member: '+name)
     if z.testzip() is not None:

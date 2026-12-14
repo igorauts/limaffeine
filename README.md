@@ -1,149 +1,174 @@
 # Limaffeine
 
-**The Missing Element · Volatility Extraction Engine**
+![Limaffeine — The Missing Element of Disciplined Trading](assets/branding/readme-banner.svg)
 
-Limaffeine 0.1.0 — первый релиз независимого продукта. Рабочий код прошёл регрессии на Python 3.13.5 и 3.14.4 и проверку реальной торговли на выделенном Ubuntu VPS. Независимая чистая установка окончательного пакета и проверка публикации выполняются перед выпуском. Это не гарантия доходности или отсутствия ошибок.
+[Website](https://limaffeine.com) · [Latest release](https://github.com/igorauts/limaffeine/releases/latest) · [Getting started](#getting-started)
 
-Limaffeine — алгоритмический LONG Grid Bot для одного реального аккаунта OKX (NET/CROSS, линейные USDT-margined perpetual SWAP). Основан на проверенном коде OKX Grid Bot; прежние LIVE-доказательства не являются доказательством LIVE-готовности Limaffeine.
+**Limaffeine is a self-hosted algorithmic trading engine designed to extract value from market volatility through precise grid execution, controlled trading costs and verifiable financial accounting.**
 
-## Интерфейс
+Each user runs an independent installation on their own server, connects their own exchange account and retains control of their funds and API credentials. No centralized custody or Limaffeine-hosted trading infrastructure is required.
 
-После завершения установки `lm` открывает интерактивный терминальный менеджер. Полная команда `limaffeine` — эквивалентный алиас. Внутренний модуль `okxbot.py` остаётся деталью реализации.
+| Current release | Trading engine | Exchange | Deployment |
+| --- | --- | --- | --- |
+| v0.1.2 | v0.1.0 | OKX | Self-hosted |
+
+## Built for disciplined trading
+
+- **Maker-oriented execution.** Post-only entry orders and attached limit take-profit orders form the core of the grid strategy. Limit orders provide price control, but maker execution is not guaranteed for every fill.
+- **Controlled exposure.** Configurable grid spacing, take-profit distance, order size, optional upper price limit and maximum number of grid levels, with explicit controls for pausing and stopping trading.
+- **API efficiency.** Shared request-rate governance and a centralized position reader coordinate exchange access across bots within each installation.
+- **Recovery and integrity.** Persistent trading state, durable order intents and exchange reconciliation support recovery from interruptions. Safety checks block affected operations when required evidence is missing or inconsistent.
+- **Verifiable accounting.** Fill-based trading results, maker/taker volume, trading fees, funding, realized and unrealized PnL, and cycle reconciliation.
+- **Operational visibility.** Interactive terminal management, latency and execution diagnostics, resource monitoring and optional read-only Telegram monitoring.
+
+## See it in action
+
+### Terminal interface
+
+![Limaffeine v0.1.1 main menu](assets/screenshots/main-menu.png)
+
+Manage trading instances, inspect system health, access archived bots and configure account-level services from a single terminal interface.
+
+### Trading statistics
+
+Actual live deployment, December 2026: one running BTC-USDT-SWAP bot, not a backtest or a simulated dashboard. The monthly and annual GRID rates shown in the interface are extrapolations, not realized returns or forecasts. The calculated 1× reference capital is not an account balance. Individual results may differ materially.
+
+<details>
+<summary>View the original trading statistics screenshot</summary>
+
+![Limaffeine v0.1.1 trading statistics](assets/screenshots/statistics.png)
+
+</details>
+
+The current terminal interface is primarily in Russian. The project documentation is being prepared in English.
+
+## Supported trading environment
+
+| Component | Current support |
+| --- | --- |
+| Exchange | OKX |
+| Instruments | Linear USDT-margined perpetual swaps |
+| Strategy | LONG grid |
+| Account configuration | One live account per installation; NET position mode, cross margin |
+| Operating system | Ubuntu with systemd |
+| Runtime | Python 3.10+ required by the installer |
+| Interface | Interactive terminal and CLI |
+
+Do not run multiple trading processes against the same NET position. Demo trading, SHORT grids and other exchanges are not supported by the current release.
+
+## Getting started
+
+Use a dedicated Ubuntu server with a functioning systemd manager. The installation procedure below is for a fresh deployment, not an upgrade or migration of an existing bot fleet. The preceding v0.1.1 release was regression-tested on Python 3.14.4 and accepted on a live Ubuntu deployment. v0.1.2 is a public-identity and packaging maintenance release; the trading engine is unchanged.
+
+1. Download `limaffeine_v0.1.2_final.zip` from the [v0.1.2 release](https://github.com/igorauts/limaffeine/releases/tag/v0.1.2).
+2. Verify the archive against the trusted release SHA-256 digest before extracting it or executing any script.
+
+   ```sh
+   # Copy the 64-character SHA-256 digest of the named ZIP from the official release asset.
+   # The digest is external because the README is itself part of the ZIP.
+   SHA=REPLACE_WITH_VERIFIED_RELEASE_ASSET_SHA256
+   ZIP="$(realpath limaffeine_v0.1.2_final.zip)"
+   printf '%s  %s\n' "$SHA" "$ZIP" | sha256sum -c -
+   ```
+
+3. Only after a successful checksum verification, extract the complete release into a new, empty directory, preserving file permissions. Keep the ZIP outside the extracted source directory. From the verified source directory, run the read-only installation preflight in the same shell:
+
+   ```sh
+   sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA"
+   ```
+
+4. Resolve any preflight blockers before proceeding. The installer requires a verified manual host-maintenance policy by default; see the [host maintenance tool](tools/infrastructure_hardening.py). The administrator must separately approve any host-wide policy changes and schedule regular security updates. With the required Python environment available and preflight passed, install:
+
+   ```sh
+   sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA" --apply
+   ```
+
+   System dependency installation is separately opt-in via `--install-dependencies`. The installer does not activate trading services or place exchange orders. If installation fails after writing files, inspect the reported mutation attempts rather than retrying over a partial installation.
+
+5. Configure your own OKX API credentials in `/etc/limaffeine/account.env` using a secure editor. Keep permissions at `0600`. Do not pass credentials through shell arguments or publish them.
+6. Open `lm`, go to Account Management (`Управление аккаунтом`), and start the shared Position Reader using `Запустить Reader и включить автозапуск`. Its readiness is required before bot creation.
+7. Create a bot, review all trading and risk parameters, and explicitly authorize live trading with the required START confirmation. Creating a bot does not start trading automatically.
+
+For the original operational notes and host-maintenance instructions, see the [v0.1.1 documentation snapshot](https://github.com/igorauts/limaffeine/blob/v0.1.1/README.md).
+
+### Command-line access
 
 ```sh
 lm --help
 lm --version
+lm
 lm list
 lm status NAME
 lm stats NAME
 lm logs NAME -f
+lm reader-diagnostics
 ```
 
-Создание, управление и аварийные операции остаются в менеджере. Telegram предназначен для наблюдения, не управления торговлей. Команды START/PANIC и их существующие защитные подтверждения не изменены.
+Replace `NAME` with your bot's name. Telegram is for monitoring, not remote trade execution.
 
-## Расположение файлов
+## Security and engineering integrity
 
-| Путь | Назначение |
-|---|---|
-| `/opt/limaffeine/` | Код, shared-компоненты, Python venv |
-| `/etc/limaffeine/account.env` | Единственный общий источник API credentials OKX, права 0600 |
-| `/etc/limaffeine/telegram.env` | Telegram credentials, права 0600 |
-| `/var/lib/limaffeine/` | Реестр, экземпляры с закреплённым движком, состояние и финансовые данные |
-| `/run/limaffeine/` | Временные IPC и блокировки |
-| `/var/lib/limaffeine/logs/` | Файловая диагностика в защищённом каталоге; обычные журналы остаются в journald |
-| `/usr/local/bin/lm`, `/usr/local/bin/limaffeine` | Публичные команды |
+- OKX credentials are stored in a single protected account configuration file, not copied into individual bot directories. Telegram credentials are stored separately.
+- Use dedicated API credentials with the minimum required permissions; do not grant withdrawal access. Restrict server access and protect local state and logs.
+- The manager and trading engine are independently versioned. Trading instances use a pinned engine, and source integrity is checked using SHA-256 manifests.
+- Installation and activation are separate operations. Live trading requires explicit confirmation.
+- Revoking API credentials does not cancel existing exchange orders or close open positions.
 
-API-ключи не копируются в каталоги ботов. Работающие процессы могут хранить загруженные credentials в RAM; редактирование файла не отзывает их. Для штатной ротации остановите соответствующие компоненты, замените файл и выполните контролируемый запуск. Отзыв ключей на бирже не отменяет уже выставленные ордера и не закрывает позиции.
+The v0.1.1 release passed **1,312 regression tests**. Its terminal interface was accepted on a live deployment without restarting the protected trading processes. The trading engine remains at v0.1.0.
 
-## Безопасность и разработка
+## OKX Broker integration
 
-Торговля реальными средствами несёт риск потерь. Не запускайте два торговых процесса для одной NET-позиции. Не публикуйте credentials, состояние, журналы или финансовые данные. Не используйте исторические deployment-инструкции как установщик Limaffeine. Менеджер и закреплённый движок имеют независимые версии, исходники аттестуются SHA256.
+Limaffeine supports a configurable OKX Broker / Connect code through `OKX_BROKER_TAG` in the shared account configuration.
 
-- [История исходного проекта](https://github.com/igorauts/okxbot/releases)
-- [Исторический README 0.7.92](historical/OKX_GRID_BOT_README_v0792.md) (архивный снимок, старые относительные ссылки и команды относятся к исходному проекту)
-- [Changelog](CHANGELOG.md) (исторические записи до первого релиза)
+When configured, the engine includes the code in the `tag` field of each new order submitted through `/api/v5/trade/order`. The setting is empty by default, in which case the field is omitted. The code is read when the engine starts; existing orders are not modified by changing the configuration.
 
-## Ручное обслуживание VPS (опциональная политика администратора)
+This describes technical integration support, not an assertion of approved broker status. Attribution of exchange-generated attached take-profit orders, the effect of order amendments on attribution, and actual broker rebates have not yet been verified.
 
-`python3 -B tools/infrastructure_hardening.py` — диагностика без изменения
-настроек: 0 = проверенная политика, 2 = требуется настройка, 1 = блокировка или
-ошибка. Для применения на выделенном Ubuntu VPS, **только в согласованное окно
-обслуживания**, без работающих торговых сервисов и параллельных операций APT/Snap:
+## Our philosophy
 
-```sh
-sudo python3 -B tools/infrastructure_hardening.py --apply \
-  --approve I-APPROVE-HOST-WIDE-MANUAL-MAINTENANCE
-```
+**01. Chaos Is a Resource.**  
+Volatility is raw material, not a guarantee of opportunity.
 
-Политика действует на весь хост: отключает периодические APT-операции и
-автоперезагрузку unattended-upgrades, маскирует два APT-таймера, задаёт
-needrestart list-only, удерживает автоматический refresh Snap без срока
-(если пакеты установлены). Ничего не удаляет и не обновляет. Конфликтующие
-файлы администратора не перезаписываются. При ошибке после начала применения
-часть изменений может сохраниться; вывод показывает попытки изменения.
-Повторный аудит обязателен после установки зависимостей и обновлений ОС.
+**02. Precision over Prediction.**  
+Disciplined execution matters more than trying to predict every market move.
 
-Это не блокировка всех возможных источников обновлений/рестартов (cron,
-агенты провайдера, ручные действия, maintainer scripts, сторонние hooks и
-явные overrides needrestart вне охвата). Проверка needrestart структурная,
-по стандартному порядку загрузки drop-in, без исполнения произвольного Perl.
-Проверка активности — снимок, а не глобальный lock; администратор должен
-исключить параллельное обслуживание. Ручная установка пакетов может сама
-перезапустить службы. Не обновляйте пакеты во время торговли.
-Администратор обязан регулярно устанавливать обновления безопасности и
-перезапускать нужные службы/перезагружать ОС в запланированное окно. Для
-отмены политики вручную проверьте и удалите только созданные drop-in,
-размаскируйте APT-таймеры и восстановите их прежнее состояние, снимите hold
-через `snap refresh --unhold` при необходимости. Автоматического отката чужих
-или ранее существовавших настроек нет. Политика проверена на тестовом Ubuntu VPS с systemd. Работа на других версиях ОС и наличие Snap проверяются отдельно.
+**03. Every Drip Matters. Every Drop Counts.**  
+Every trading cycle, every fee and every execution matters.
 
-## Первичная установка
+**04. Maker by Design.**  
+Less Friction. Better Extraction.
 
-Выделенный Ubuntu VPS с работающим systemd, Python 3.10+ (конкретные
-версии Ubuntu/Python проверяются отдельно). Это **не обновление** и не
-миграция существующих ботов. Работайте в исключительном окне обслуживания,
-без параллельных установщиков, правок файлов и обновлений.
+**05. Speed with Precision.**  
+Latency Is a Cost.
 
-Получите полный ZIP релиза и его SHA256 из доверенного канала. Сверьте SHA256
-**до распаковки и запуска скриптов**. Распакуйте в новый отдельный каталог,
-без лишних файлов, symlink и `.git`; не храните ZIP внутри него. Внутренние
-манифесты целостности не заменяют доверенный внешний SHA256.
+**06. Integrity over Activity.**  
+Verify. Don't Assume.
 
-Из проверенного каталога, с абсолютным `$ZIP` и ожидаемым `$SHA`:
+**07. Transparency by Default.**  
+Verifiable results, visible limitations and honest accounting.
 
-```sh
-sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA"
-```
+> What many perceive as noise, we see as both a resource and an opportunity.
 
-Аудит ничего не записывает. На свежей Ubuntu может отсутствовать
-python3-venv/ensurepip или быть включено автоматическое обслуживание.
-Решение о host-wide manual maintenance принимается отдельно (см. выше).
-Если администратор согласен на установку системных зависимостей:
+## Risk disclosure
 
-```sh
-sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA" \
-  --apply --install-dependencies
-```
+Limaffeine executes real trades in cryptocurrency derivatives. Trading involves significant risk, including adverse price movements, funding costs, liquidation, exchange or infrastructure failures, and the possible loss of all allocated capital. Grid trading does not eliminate directional exposure. Software safeguards and historical results do not guarantee future performance or prevent losses.
 
-Без `--install-dependencies` APT не вызывается; ensurepip должен быть доступен.
-Установка Python-зависимости в venv требует доступа к PyPI.
-`--allow-unhardened` явно разрешает установку без проверенной политики,
-не отменяя проверку активности обслуживания и не меняя настройки ОС.
-GitHub CLI и credentials GitHub обычному пользователю не нужны.
+Limaffeine is an independent project and is not affiliated with, endorsed by or sponsored by OKX.
 
-При конфликте путей или команд на стандартном системном PATH установщик
-отказывается перезаписывать файлы. После начала записи ошибка может оставить
-частичные каталоги/файлы и установленные пакеты. Нет автоматического удаления,
-отката ОС или повторной установки поверх них; изучите `MUTATION_ATTEMPTS`.
-Установщик не запрашивает запуск/enable служб, `daemon-reload` только
-перечитывает определения. Секретные шаблоны пустые, 0600. Реестр пуст,
-торговых экземпляров нет. Все семь unit definitions не активированы.
+## License
 
-### Отдельная активация после проверки установки
+The Limaffeine software is licensed under the [MIT License](LICENSE).
 
-1. Заполните три поля OKX в `/etc/limaffeine/account.env` безопасным редактором.
-   Не передавайте значения через shell-аргументы или чат. Сохраните параметры
-   Reader и 0600. `OKX_BROKER_TAG` — необязательный официальный код OKX Broker / Connect.
-   По умолчанию пуст: поле `tag` не отправляется. При непустом значении (1–16 ASCII
-   букв/цифр, регистр сохраняется) движок добавляет `tag` ко всем своим новым ордерам
-   `POST /api/v5/trade/order`, включая BUY с attached TP, восстановление TP и MARKET-выходы.
-   Некорректный формат блокирует запуск движка. Нет изменения `clOrdId`, отдельных
-   полей attached TP, GET, отмены или изменения ордеров. Значение считывается один раз
-   при запуске движка; для изменения/отключения отредактируйте общий account.env
-   и штатно перезапустите движки. Уже выставленные ордера не меняются; наследование
-   тега биржевым attached TP и начисление вознаграждения проверяются с OKX отдельно.
-2. В `lm` откройте «Управление аккаунтом» → «Запустить Reader и включить автозапуск».
-   Менеджер проверит готовность IPC и соответствие настроек, затем включит автозапуск.
-   Reader делает GET проверки UID, при пустом реестре не запрашивает позиции.
-   Если Reader не готов, создание бота блокируется с подсказкой.
-   После проверки Reader менеджер автоматически запускает и включает Watchdog.
-   Повторный выбор пункта не перезапускает работающие службы.
-3. Создайте бота через `lm`. Создание не запускает торговый движок, условия START
-   сохранены. После точного подтверждения START менеджер проверит оба таймера,
-   активирует Funding timer до запуска движка и VPS Resource timer после него.
-   Уже активные и включённые общие службы не перезапускаются. Если таймер ресурсов
-   не удалось активировать после START, менеджер явно сообщит, что бот уже запущен
-   и не был остановлен. Telegram активируется отдельно (после заполнения
-   `telegram.env`). Остановка отдельного бота не отключает общие службы.
+## Brand and trademarks
 
-Проверки разработки включали первичную установку и реальные торговые операции на Ubuntu 26.04.1 с Python 3.14.4. Окончательный пакет предназначен для новой установки, а не для миграции дорелизных экземпляров. Фактическая брокерская атрибуция пока не проверена.
+The Limaffeine name, logo and original brand assets are excluded from the MIT License. All rights to these brand assets are reserved.
+
+The license does not grant permission to present modified versions or third-party products as official Limaffeine releases. Factual references to the original project are permitted.
+
+See the [brand asset notice](assets/branding/RIGHTS.md) for details.
+
+---
+
+**Every Drip Matters. Every Drop Counts.**
+
+[limaffeine.com](https://limaffeine.com)

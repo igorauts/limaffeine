@@ -1,5 +1,13 @@
 # Changelog
 
+## Limaffeine v0.1.2 — Public Identity & Licensing
+
+- English public README, MIT software license, separate brand rights notice, original brand graphics and live CLI screenshots.
+- Explicit allowlist for public graphics in release verification and staging; no assets installed into trading runtime.
+- Shared maintenance preserves compatible installed file modes, applies private installer modes to new or nonconforming files, and verifies modes before completion.
+- Trading engine v0.1.0, engine history, API, financial formulas, component services and launchers unchanged.
+- Historical v0.1.1 candidate wording below is preserved for integrity; v0.1.1 was published and production-verified on 2026-12-06.
+
 ## Limaffeine v0.1.1 — CLI visual identity (maintenance candidate)
 
 - Shared terminal palette, adaptive filled Lm tile, short brand slogan, copper section rules and green menu selection across the interactive manager.

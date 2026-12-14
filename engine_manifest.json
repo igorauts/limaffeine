@@ -63,7 +63,7 @@
       "telegram_shared_reload_required": true
     }
   },
-  "install_manifest_sha256": "8d2bdc83ecff7d8205cc2b4c71fb9ebdd2bf84a2f35940e848f374a5a8f340af",
+  "install_manifest_sha256": "f18c681872a890fd56dd3e3862b1874e04a828a3e9a075dcd59e2ae8fd349d38",
   "schema_version": 1,
   "source_modules_sha256": {
     "collect_okx_diagnostics_24h.py": "fc3a025a6ddccf2283fcc45775aa8f1d59c2eac011ccc30d9639c1b5b757de20",
@@ -91,8 +91,8 @@
     "okx_latency.py": "bc35caaec1b306953cc2e654e131742189697306083474e2acec9c6a1229c777",
     "okx_latency_rollup.py": "1150b15aa18cc221e32c767c2cf93768690a65fec986e1288896c65b6d1a4c6e",
     "okx_latency_ui.py": "f88124e091ee2a357699321315f5e633ca3a5d898d3e514e0f0ce615f658237b",
-    "okx_live_upgrade.py": "aadf9ab1b70255197403275ce5e976a77741f07f674afe42d53d83de3f17aab3",
-    "okx_manager_version.py": "ba42a9ea3a7657573bcb2087065383f3a8bbd9f03bff8ba44ac1c7f5fc8de5d4",
+    "okx_live_upgrade.py": "220a6c643c72b72a193131495d9b865100bd44259d6fd8ac0194560601b6cc26",
+    "okx_manager_version.py": "cd8ed31bd54c143f5227a6794271c6b1f40e78d9ed9748eba3da02a433658ad7",
     "okx_monitor.py": "810ac9a75ef2203c5d8491eecb0cf6dde814a670480126ae5ced92aefedf4de6",
     "okx_observers.py": "1229988e6dd51064a02d9683bf4d56047a8f45ce125a508082619c25957752dc",
     "okx_panic_all.py": "214aa679722699b40416e486fd325794c2587619e19f68c1e548a06d760b0441",

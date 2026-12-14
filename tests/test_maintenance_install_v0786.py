@@ -71,6 +71,27 @@ class ManifestMaintenance(unittest.TestCase):
             (root/'okxbot.py').write_text('tampered')
             with self.assertRaisesRegex(RuntimeError,'Package module SHA mismatch'):attestation.verify(root,MANIFEST,installed_shared=True)
 
+    def test_shared_update_keeps_private_modes_and_unchanged_inodes(self):
+        # Mirror an existing clean installation (0600 modules, 0700 manager).
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)/'shared';root.mkdir();backup=Path(td)/'backup';backup.mkdir()
+            for name in INVENTORY['shared']:
+                shutil.copy2(ROOT/name,root/name)
+                (root/name).chmod(0o700 if name=='okxbot.py' else 0o600)
+            unchanged=root/'okx_bot.py';ino=unchanged.stat().st_ino
+            manager=root/'okxbot.py';manager.write_bytes(b'old manager')
+            helper=root/'okx_dependency_attestation.py';helper.write_bytes(b'old helper')
+            missing=root/'rollout_preflight.py';missing.unlink()
+            with patch.object(u,'STAGE',ROOT),patch.object(u,'SHARED',root),patch.object(u,'stage_check'),patch.object(u,'backup_dir',return_value=backup),patch.object(u,'run',side_effect=AssertionError('systemd forbidden')):
+                u.install_shared()
+            self.assertEqual(unchanged.stat().st_ino,ino)
+            self.assertEqual(manager.stat().st_mode&0o777,0o700)
+            self.assertEqual(helper.stat().st_mode&0o777,0o600)
+            self.assertEqual(missing.stat().st_mode&0o777,0o600)
+            self.assertEqual((backup/'old'/manager.name).stat().st_mode&0o777,0o700)
+            self.assertEqual((backup/'old'/helper.name).stat().st_mode&0o777,0o600)
+            self.assertEqual(set(json.loads((backup/'old_existing.json').read_text())),{manager.name,helper.name})
+
     def test_known_retired_file_backup_and_rollback(self):
         # Exercise actual hash-matching removal with a temporary, re-pinned fixture
         # (original legacy CLI source is no longer shipped in active paths).
