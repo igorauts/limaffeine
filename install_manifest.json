@@ -24,7 +24,7 @@
     "funding/systemd/paths.conf.example": "bdd428c0e0a3c036e02cf187ef18e03018f524dc0ea1d5a381c6fd13695581c4",
     "tools/infrastructure_hardening.py": "8bf24a8e1ef328cdcee47a8d1483288b7894a3a54e1c0fdf9fe3991f64605a31",
     "tools/install_limaffeine.py": "100d3b221d9def94fc476f16da562f0e8f814493540647d22c4e519766ef1756",
-    "tools/publish_limaffeine.py": "39ef168219d6479c1fe04f37861d5b5f306fda562097c3cd1b722dd04e5a9d58"
+    "tools/publish_limaffeine.py": "687bfef4a885892bcaa71814597aaa5018c7ba1b7601ad6c2fe7f8699caa8e97"
   },
   "engine": [
     "limaffeine_credentials.py",
@@ -74,7 +74,7 @@
     "okx_position_reader_service.py": "okx_position_reader_service.py",
     "okx_position_reader_watchdog.py": "okx_position_reader_watchdog.py"
   },
-  "release_version": "0.1.2",
+  "release_version": "0.1.3",
   "retire_shared": {},
   "retire_telegram_shadows": {},
   "schema": 1,
@@ -177,6 +177,7 @@
   ],
   "tools": [
     "tools/build_release_zip.py",
+    "tools/check_release_delta.py",
     "tools/export_component.py",
     "tools/infrastructure_hardening.py",
     "tools/install_limaffeine.py",

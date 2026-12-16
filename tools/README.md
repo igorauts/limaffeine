@@ -4,11 +4,31 @@ Run from a reviewed source package. Existing VPS copies are not deleted or reloc
 
 `export_component.py funding|reader --out NEW_DIRECTORY` assembles verified copies from the canonical source files for later explicit deployment; it never writes an existing LIVE directory or restarts services.
 
+## Offline release preflight (developer only)
+
+For maintenance candidates the build CLI requires the verified parent ZIP and
+its independently obtained SHA-256. The output is promoted only after the
+real Publisher descendant Git check passes against a temporary local repository.
+Keep the output outside the source tree. For subsequent engine releases also
+supply the parent arguments; an initial release has no parent.
+
+```sh
+python3 -B tools/build_release_zip.py --out /path/to/candidate.zip \
+  --parent-zip /path/to/published-parent.zip --parent-sha256 "$PARENT_SHA"
+```
+
+`check_release_delta.py` can repeat the check on already built, independently
+pinned archives. This local rehearsal checks exact bytes/modes, history and Git
+whitespace; it does not prove the actual remote parent commit or authorize a
+LIVE deployment. The production Publisher retains its environment guard and
+all remote checks. The test fixtures isolate Git/GH environment overrides and
+user configuration; the system Git configuration remains subject to the guard.
+
 ## Publisher (developer only)
 
 `publish_limaffeine.py` supports first publication, no-restart shared maintenance and controlled full-fleet engine rollout. It pins the exact ZIP,
 repository name **and numeric repository ID**, release/engine identities and
-release notes. Stage creates a root commit and annotated tag locally and makes
+release notes. Stage creates an initial or descendant commit and annotated tag locally and makes
 only remote reads. Resume requires the stage receipt SHA256 and rechecks the
 selected local proof (pristine installation or verified LIVE fleet) before writing. It never creates the repository, runs
 trading tests, restarts services, overwrites a release or force-pushes.
@@ -31,7 +51,7 @@ The external JSON manifest (do not put the candidate SHA inside its own ZIP):
 }
 ```
 
-Example only; zero repository ID and placeholder hashes are rejected. The manifest must refer to the reviewed release notes in the exact candidate ZIP.
+Example for the initial release layout only; zero repository ID and placeholder hashes are rejected. Current release notes are under `docs/releases/`; use the actual candidate path. The manifest must refer to the reviewed release notes in the exact candidate ZIP.
 `--stage --manifest MANIFEST --candidate ZIP` with `initial-live` requires the
 exact installed runtime, at least one active candidate-pinned engine, healthy
 Reader/Watchdog/Telegram, running Combined Observers, active collector timers,

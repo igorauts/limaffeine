@@ -107,6 +107,65 @@ def plan(raw, archive):
     return m, blobs, notes
 
 
+
+# One-time archival migration from the published v0.1.2 asset only.
+# These historical names and digest are immutable migration evidence, not a
+# runtime release selector. No arbitrary relocation or deletion is allowed.
+ARCHIVAL_PARENT_SHA256 = 'd5c6cc71970f24ba9c0f01c415679693a992b31c22c2582961d56ad761aba0b6'
+ARCHIVAL_MOVES = {
+    'REFACTOR_COMPATIBILITY.md': 'docs/history/REFACTOR_COMPATIBILITY.md',
+    'RELEASE_NOTES_FUNDING.md': 'docs/history/RELEASE_NOTES_FUNDING.md',
+    'RELEASE_NOTES_TELEGRAM_FUNDING.md': 'docs/history/RELEASE_NOTES_TELEGRAM_FUNDING.md',
+    'RELEASE_NOTES_V010.md': 'docs/releases/RELEASE_NOTES_V010.md',
+    'RELEASE_NOTES_V011.md': 'docs/releases/RELEASE_NOTES_V011.md',
+    'RELEASE_NOTES_V012.md': 'docs/releases/RELEASE_NOTES_V012.md',
+    'RELEASE_NOTES_V0781.md': 'docs/history/RELEASE_NOTES_V0781.md',
+    'RELEASE_NOTES_V0782.md': 'docs/history/RELEASE_NOTES_V0782.md',
+    'RELEASE_NOTES_V0783.md': 'docs/history/RELEASE_NOTES_V0783.md',
+    'RELEASE_NOTES_V0785.md': 'docs/history/RELEASE_NOTES_V0785.md',
+    'RELEASE_NOTES_V0786.md': 'docs/history/RELEASE_NOTES_V0786.md',
+    'RELEASE_NOTES_V0787.md': 'docs/history/RELEASE_NOTES_V0787.md',
+    'RELEASE_NOTES_V0788.md': 'docs/history/RELEASE_NOTES_V0788.md',
+    'RELEASE_NOTES_V0789.md': 'docs/history/RELEASE_NOTES_V0789.md',
+    'RELEASE_NOTES_V0790.md': 'docs/history/RELEASE_NOTES_V0790.md',
+    'RELEASE_NOTES_V0791.md': 'docs/history/RELEASE_NOTES_V0791.md',
+    'RELEASE_NOTES_V0792.md': 'docs/history/RELEASE_NOTES_V0792.md',
+    'SAFETY_REVIEW.md': 'docs/history/SAFETY_REVIEW.md',
+    'V0735_LIVE_RELEASE_NOTES_RU.md': 'docs/history/V0735_LIVE_RELEASE_NOTES_RU.md',
+    'V0735_OFFLINE_RELEASE_NOTES_RU.md': 'docs/history/V0735_OFFLINE_RELEASE_NOTES_RU.md',
+    'V0786_MAINTENANCE_OFFLINE.md': 'docs/history/V0786_MAINTENANCE_OFFLINE.md',
+    'V_NEXT_OFFLINE_CANDIDATE.md': 'docs/history/V_NEXT_OFFLINE_CANDIDATE.md',
+    'FOUR_CHANGES_TEST_SHA256.json': 'docs/history/FOUR_CHANGES_TEST_SHA256.json',
+}
+ARCHIVAL_CHANGELOG = 'docs/history/CHANGELOG_V012_ORIGINAL.md'
+
+
+def validate_document_history(prior, new, parent_sha256):
+    migration = parent_sha256 == ARCHIVAL_PARENT_SHA256
+    if migration:
+        for old_path, new_path in ARCHIVAL_MOVES.items():
+            require(old_path in prior and new_path not in prior and
+                    old_path not in new and new.get(new_path)==prior[old_path],
+                    'Protected archival move drift: '+old_path)
+        require(ARCHIVAL_CHANGELOG not in prior and
+                new.get(ARCHIVAL_CHANGELOG)==prior['CHANGELOG.md'],
+                'Protected original changelog drift')
+    for n in prior:
+        if n.startswith(('docs/history/','docs/releases/','historical/','RELEASE_NOTES','V0735_')):
+            if migration and n in ARCHIVAL_MOVES:
+                continue # already checked exact destination, bytes and mode above
+            require(new.get(n)==prior[n],'Protected historical file drift: '+n)
+    oldlog=prior['CHANGELOG.md'][0];newlog=new['CHANGELOG.md'][0]
+    if migration:
+        marker=b'## v0.7.92 '
+        require(oldlog.count(marker)==1 and oldlog.startswith(b'# Changelog\n\n'),
+                'Historical changelog boundary drift')
+        retained=oldlog.removeprefix(b'# Changelog\n\n').split(marker,1)[0].rstrip()+b'\n'
+        require(newlog.endswith(retained),'Retained Limaffeine changelog drift')
+    else:
+        require(newlog.endswith(oldlog.removeprefix(b'# Changelog\n\n')),'Historical changelog drift')
+
+
 def parent_delta(m, parent_archive, new):
     """Offline parent identity/history gate; no network or deployment actions.
 
@@ -125,12 +184,7 @@ def parent_delta(m, parent_archive, new):
         require(all(new[n]==prior[n] for n in [old[engine]['file'],*old[engine]['dependencies']]),'Maintenance engine bytes/modes drift')
     else:
         require(version_tuple(m['engine'])>version_tuple(engine) and m['release']==m['engine'] and set(fresh)-set(old)=={m['engine']},'Engine release history progression')
-    for n in prior:
-        if n.startswith(('docs/history/','historical/','RELEASE_NOTES','V0735_')):
-            require(new.get(n)==prior[n],'Protected historical file drift: '+n)
-    # Parent history must be retained as an exact suffix; only prepend new entries.
-    oldlog=prior['CHANGELOG.md'][0];newlog=new['CHANGELOG.md'][0]
-    require(newlog.endswith(oldlog.removeprefix(b'# Changelog\n\n')),'Historical changelog drift')
+    validate_document_history(prior,new,p['asset_sha256'])
     return {'added':sorted(set(new)-set(prior)),'removed':sorted(set(prior)-set(new)),
             'changed':sorted(n for n in set(prior)&set(new) if prior[n]!=new[n])}
 

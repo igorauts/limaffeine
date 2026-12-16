@@ -66,5 +66,25 @@ def build(out=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--out',default=None)
+    parser.add_argument('--parent-zip',type=Path)
+    parser.add_argument('--parent-sha256')
     args=parser.parse_args()
-    build(args.out)
+    from okx_manager_version import RELEASE_VERSION, RELEASE_KIND
+    if bool(args.parent_zip)!=bool(args.parent_sha256):
+        parser.error('Supply both parent ZIP and independently verified SHA256')
+    if RELEASE_KIND=='maintenance' and not args.parent_zip:
+        parser.error('Maintenance builds require --parent-zip and --parent-sha256')
+    if args.parent_zip:
+        import tempfile
+        from tools.check_release_delta import check
+        dest=Path(args.out) if args.out else SOURCE.parent / ('limaffeine_v'+RELEASE_VERSION+'_OFFLINE_NOT_LIVE.zip')
+        dest=dest.resolve()
+        if dest==args.parent_zip.resolve() or dest.is_relative_to(SOURCE):
+            parser.error('Output must be outside source and different from parent')
+        with tempfile.TemporaryDirectory(dir=dest.parent,prefix='.limaffeine-build-') as td:
+            staged=build(Path(td)/'candidate.zip')
+            check(args.parent_zip,args.parent_sha256,staged,hashlib.sha256(staged.read_bytes()).hexdigest())
+            staged.replace(dest)
+        print('CANDIDATE_PREFLIGHT_PASS:',dest)
+    else:
+        build(args.out)

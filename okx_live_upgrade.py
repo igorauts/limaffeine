@@ -160,12 +160,31 @@ def allowed_package_member(name):
     if len(parts)==3 and parts[:2]==('tests','legacy') and parts[2] in ('__init__.py','single_transition_upgrader.py','okx_shared_runtime_deploy.py'):
         return True
     if len(parts)==2 and parts[0]=='tools' and parts[1] in (
-            'README.md','build_release_zip.py',
+            'README.md','build_release_zip.py','check_release_delta.py',
             'okx_market_fill_audit.py','okx_reconcile_trigger_report.py',
             'export_component.py','refresh_release_manifests.py','infrastructure_hardening.py','install_limaffeine.py','publish_limaffeine.py'):
         return True
     if len(parts)==3 and parts[:2]==('docs','history') and parts[2].endswith('.md'):
         return True
+    if name in (
+        'docs/README.md',
+        'docs/history/FOUR_CHANGES_TEST_SHA256.json',
+        'docs/ACCOUNTING.md',
+        'docs/ARCHITECTURE.md',
+        'docs/BOT_MANAGEMENT.md',
+        'docs/CONFIGURATION.md',
+        'docs/INSTALLATION.md',
+        'docs/MAINTENANCE.md',
+        'docs/OKX_BROKER.md',
+        'docs/QUICK_START.md',
+        'docs/RISK_DISCLOSURE.md',
+        'docs/SECURITY.md',
+        'docs/TRADING_ENGINE.md',
+    ):
+        return True
+    if len(parts)==3 and parts[:2]==('docs','releases'):
+        import re
+        return re.fullmatch(r'RELEASE_NOTES_V[0-9]+\.md',parts[2]) is not None
     if len(parts)==3 and parts[:2]==('tests','funding') and parts[2] in (
             'benchmark_funding.py','f1_bills_fixture.json','test_funding_collector.py',
             'test_funding_f6.py','test_funding_f61.py','test_funding_ledger.py',
@@ -231,8 +250,8 @@ def stage_check():
             if (z.getinfo(name).create_system==3 and
                     (z.getinfo(name).external_attr >> 16) & 0o170000 != 0o100000):
                 fail('Non-regular ZIP entry: '+name)
-            if name.startswith('assets/') and (z.getinfo(name).create_system!=3 or (z.getinfo(name).external_attr>>16)&0o7777!=0o644):
-                fail('Unexpected public asset mode: '+name)
+            if name.startswith(('assets/','docs/')) and (z.getinfo(name).create_system!=3 or (z.getinfo(name).external_attr>>16)&0o7777!=0o644):
+                fail('Unexpected public asset mode: '+name if name.startswith('assets/') else 'Unexpected documentation mode: '+name)
             if (STAGE/name).is_symlink():fail('Stage file symlink: '+name)
             if sha256(STAGE/name)!=hashlib.sha256(z.read(name)).hexdigest():
                 fail('Staging/ZIP mismatch: '+name)

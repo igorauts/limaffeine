@@ -10,7 +10,7 @@ Each user runs an independent installation on their own server, connects their o
 
 | Current release | Trading engine | Exchange | Deployment |
 | --- | --- | --- | --- |
-| v0.1.2 | v0.1.0 | OKX | Self-hosted |
+| v0.1.3 | v0.1.0 | OKX | Self-hosted |
 
 ## Built for disciplined trading
 
@@ -40,7 +40,7 @@ Actual live deployment, December 2026: one running BTC-USDT-SWAP bot, not a back
 
 </details>
 
-The current terminal interface is primarily in Russian. The project documentation is being prepared in English.
+The current terminal interface is primarily in Russian. The current documentation is available in English.
 
 ## Supported trading environment
 
@@ -58,53 +58,24 @@ Do not run multiple trading processes against the same NET position. Demo tradin
 
 ## Getting started
 
-Use a dedicated Ubuntu server with a functioning systemd manager. The installation procedure below is for a fresh deployment, not an upgrade or migration of an existing bot fleet. The preceding v0.1.1 release was regression-tested on Python 3.14.4 and accepted on a live Ubuntu deployment. v0.1.2 is a public-identity and packaging maintenance release; the trading engine is unchanged.
+1. Read the [risk disclosure](docs/RISK_DISCLOSURE.md) and confirm that your account and intended deployment are supported.
+2. Download the complete named ZIP from the [latest GitHub release](https://github.com/igorauts/limaffeine/releases/latest), and verify its SHA-256 digest against the official release metadata before extraction.
+3. Follow the [installation guide](docs/INSTALLATION.md) for a fresh Ubuntu/systemd host. Installation does not authorize live trading.
+4. Follow the [quick start](docs/QUICK_START.md) to configure credentials, start the shared Reader, create an instance and separately confirm real trading.
 
-1. Download `limaffeine_v0.1.2_final.zip` from the [v0.1.2 release](https://github.com/igorauts/limaffeine/releases/tag/v0.1.2).
-2. Verify the archive against the trusted release SHA-256 digest before extracting it or executing any script.
+Existing installations must follow [maintenance](docs/MAINTENANCE.md), not the fresh installer.
 
-   ```sh
-   # Copy the 64-character SHA-256 digest of the named ZIP from the official release asset.
-   # The digest is external because the README is itself part of the ZIP.
-   SHA=REPLACE_WITH_VERIFIED_RELEASE_ASSET_SHA256
-   ZIP="$(realpath limaffeine_v0.1.2_final.zip)"
-   printf '%s  %s\n' "$SHA" "$ZIP" | sha256sum -c -
-   ```
+### Documentation
 
-3. Only after a successful checksum verification, extract the complete release into a new, empty directory, preserving file permissions. Keep the ZIP outside the extracted source directory. From the verified source directory, run the read-only installation preflight in the same shell:
-
-   ```sh
-   sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA"
-   ```
-
-4. Resolve any preflight blockers before proceeding. The installer requires a verified manual host-maintenance policy by default; see the [host maintenance tool](tools/infrastructure_hardening.py). The administrator must separately approve any host-wide policy changes and schedule regular security updates. With the required Python environment available and preflight passed, install:
-
-   ```sh
-   sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA" --apply
-   ```
-
-   System dependency installation is separately opt-in via `--install-dependencies`. The installer does not activate trading services or place exchange orders. If installation fails after writing files, inspect the reported mutation attempts rather than retrying over a partial installation.
-
-5. Configure your own OKX API credentials in `/etc/limaffeine/account.env` using a secure editor. Keep permissions at `0600`. Do not pass credentials through shell arguments or publish them.
-6. Open `lm`, go to Account Management (`Управление аккаунтом`), and start the shared Position Reader using `Запустить Reader и включить автозапуск`. Its readiness is required before bot creation.
-7. Create a bot, review all trading and risk parameters, and explicitly authorize live trading with the required START confirmation. Creating a bot does not start trading automatically.
-
-For the original operational notes and host-maintenance instructions, see the [v0.1.1 documentation snapshot](https://github.com/igorauts/limaffeine/blob/v0.1.1/README.md).
-
-### Command-line access
-
-```sh
-lm --help
-lm --version
-lm
-lm list
-lm status NAME
-lm stats NAME
-lm logs NAME -f
-lm reader-diagnostics
-```
-
-Replace `NAME` with your bot's name. Telegram is for monitoring, not remote trade execution.
+| Guide | Contents |
+| --- | --- |
+| [Configuration](docs/CONFIGURATION.md) | Account file, grid parameters and Telegram |
+| [Bot management](docs/BOT_MANAGEMENT.md) | PAUSE, SOFT, HARD, PANIC and account controls |
+| [Architecture](docs/ARCHITECTURE.md) / [Trading engine](docs/TRADING_ENGINE.md) | Components, execution and recovery |
+| [Accounting](docs/ACCOUNTING.md) | Reconciled metrics and funding |
+| [Security](docs/SECURITY.md) / [Maintenance](docs/MAINTENANCE.md) | Host, credentials and controlled updates |
+| [OKX Broker integration](docs/OKX_BROKER.md) | Optional tag and attribution limitations |
+| [Documentation index](docs/README.md) / [Changelog](CHANGELOG.md) | All guides and release history |
 
 ## Security and engineering integrity
 
@@ -114,7 +85,7 @@ Replace `NAME` with your bot's name. Telegram is for monitoring, not remote trad
 - Installation and activation are separate operations. Live trading requires explicit confirmation.
 - Revoking API credentials does not cancel existing exchange orders or close open positions.
 
-The v0.1.1 release passed **1,312 regression tests**. Its terminal interface was accepted on a live deployment without restarting the protected trading processes. The trading engine remains at v0.1.0.
+Regression checks, exact source pins and a local Git descendant rehearsal are part of the release process. See the [release records](docs/README.md#release-records) for version-specific evidence, and the GitHub release asset metadata for the archive digest. The trading engine remains at v0.1.0.
 
 ## OKX Broker integration
 
@@ -126,25 +97,32 @@ This describes technical integration support, not an assertion of approved broke
 
 ## Our philosophy
 
-**01. Chaos Is a Resource.**  
+**01. Chaos Is a Resource.**
+
 Volatility is raw material, not a guarantee of opportunity.
 
-**02. Precision over Prediction.**  
+**02. Precision over Prediction.**
+
 Disciplined execution matters more than trying to predict every market move.
 
-**03. Every Drip Matters. Every Drop Counts.**  
+**03. Every Drip Matters. Every Drop Counts.**
+
 Every trading cycle, every fee and every execution matters.
 
-**04. Maker by Design.**  
+**04. Maker by Design.**
+
 Less Friction. Better Extraction.
 
-**05. Speed with Precision.**  
+**05. Speed with Precision.**
+
 Latency Is a Cost.
 
-**06. Integrity over Activity.**  
+**06. Integrity over Activity.**
+
 Verify. Don't Assume.
 
-**07. Transparency by Default.**  
+**07. Transparency by Default.**
+
 Verifiable results, visible limitations and honest accounting.
 
 > What many perceive as noise, we see as both a resource and an opportunity.

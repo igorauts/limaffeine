@@ -110,6 +110,33 @@ class ReleaseSafety(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(ValueError,'public asset mode'):verify_member_types(z)
 
+    def test_documentation_paths_are_explicit_and_non_executable(self):
+        for n in ('ACCOUNTING','ARCHITECTURE','BOT_MANAGEMENT','CONFIGURATION',
+                  'INSTALLATION','MAINTENANCE','OKX_BROKER','QUICK_START',
+                  'RISK_DISCLOSURE','SECURITY','TRADING_ENGINE'):
+            name='docs/'+n+'.md'
+            with self.subTest(name=name):
+                self.assertTrue(verifier_member_allowed(name))
+                self.assertTrue(U.allowed_package_member(name))
+                self.assertTrue((R/name).is_file())
+        for name in ('docs/private.md','docs/INSTALLATION.py','docs/INSTALLATION.md.exe',
+                     'docs/.env','docs//INSTALLATION.md','docs/../account.env',
+                     'docs/private/INSTALLATION.md'):
+            with self.subTest(name=name):
+                self.assertFalse(verifier_member_allowed(name))
+                self.assertFalse(U.allowed_package_member(name))
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'test.zip'
+            for mode in (0o644,0o755):
+                with zipfile.ZipFile(p,'w') as z:
+                    inf=zipfile.ZipInfo('docs/INSTALLATION.md')
+                    inf.create_system=3;inf.external_attr=(stat.S_IFREG|mode)<<16
+                    z.writestr(inf,b'# Test')
+                with zipfile.ZipFile(p) as z:
+                    if mode==0o644:verify_member_types(z)
+                    else:
+                        with self.assertRaisesRegex(ValueError,'documentation mode'):verify_member_types(z)
+
     def test_zip_member_types_must_be_regular(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/'z.zip'

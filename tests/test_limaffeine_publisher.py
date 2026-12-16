@@ -7,6 +7,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from tools import publish_limaffeine as pub
+from tools.check_release_delta import isolated_git_environment
+
+
+def setUpModule():
+    fixture = isolated_git_environment()
+    fixture.__enter__()
+    unittest.addModuleCleanup(fixture.__exit__, None, None, None)
+
 from tools.build_release_zip import build
 from tools import build_release_zip as builder
 from tools.refresh_release_manifests import refresh
@@ -274,5 +282,60 @@ class EmptyProof(unittest.TestCase):
     def test_extra_module_blocks(self):
         (self.root/'opt/limaffeine/shared/extra.py').write_text('pass')
         with self.assertRaisesRegex(pub.Blocked,'Unexpected installed code inventory'):self.prove()
+
+
+
+class DocumentArchiveMigration(unittest.TestCase):
+    """No network, systemd, deployment or real credentials."""
+    def setUp(self):
+        self.prior={n:(n.encode(),0o644) for n in pub.ARCHIVAL_MOVES}
+        self.prior.update({'docs/history/README.md':(b'legacy',0o644),
+                           'historical/__init__.py':(b'',0o644),
+                           'CHANGELOG.md':(b'# Changelog\n\n## Limaffeine v0.1.2\n\nOriginal entry.\n\n## v0.7.92 legacy\n',0o644)})
+        self.new=dict(self.prior)
+        for old,new in pub.ARCHIVAL_MOVES.items():
+            self.new[new]=self.new.pop(old)
+        self.new[pub.ARCHIVAL_CHANGELOG]=self.prior['CHANGELOG.md']
+        self.new['CHANGELOG.md']=(b'# Changelog\n\n## New release\n\n## Limaffeine v0.1.2\n\nOriginal entry.\n',0o644)
+    def check(self,new):
+        pub.validate_document_history(self.prior,new,pub.ARCHIVAL_PARENT_SHA256)
+    def test_exact_migration(self):
+        self.check(self.new)
+    def test_missing_altered_executable_or_duplicated_move_blocks(self):
+        for old,dest in pub.ARCHIVAL_MOVES.items():
+            for kind in ('missing','bytes','mode','duplicate'):
+                with self.subTest(old=old,kind=kind):
+                    bad=dict(self.new)
+                    if kind=='missing':bad.pop(dest)
+                    elif kind=='bytes':bad[dest]=(b'drift',0o644)
+                    elif kind=='mode':bad[dest]=(bad[dest][0],0o755)
+                    else:bad[old]=self.prior[old]
+                    with self.assertRaisesRegex(pub.Blocked,'Protected archival move drift'):
+                        self.check(bad)
+    def test_wrong_parent_disallows_migration(self):
+        with self.assertRaises(pub.Blocked):
+            pub.validate_document_history(self.prior,self.new,'0'*64)
+    def test_existing_history_and_full_changelog_immutable(self):
+        for n in (pub.ARCHIVAL_CHANGELOG,'docs/history/README.md','historical/__init__.py','CHANGELOG.md'):
+            with self.subTest(path=n):
+                bad=dict(self.new);bad[n]=(b'drift',0o644)
+                with self.assertRaises(pub.Blocked):self.check(bad)
+    def test_future_release_keeps_archived_history_and_append_only_log(self):
+        pub.validate_document_history(self.new,self.new,'0'*64)
+        for n in (pub.ARCHIVAL_CHANGELOG,'docs/releases/RELEASE_NOTES_V012.md','CHANGELOG.md'):
+            with self.subTest(path=n):
+                bad=dict(self.new);bad[n]=(b'drift',0o644)
+                with self.assertRaises(pub.Blocked):
+                    pub.validate_document_history(self.new,bad,'0'*64)
+    def test_new_paths_match_both_package_gates(self):
+        from tests.verify_release_asset import allowed_package_member as verify
+        from okx_live_upgrade import allowed_package_member as stage
+        for n in (*pub.ARCHIVAL_MOVES.values(),pub.ARCHIVAL_CHANGELOG,'docs/README.md'):
+            self.assertTrue(verify(n) and stage(n),n)
+        for n in ('docs/history/account.env','docs/releases/private.json','docs/releases/RELEASE_NOTES_V012.py','docs/releases/.hidden.md','docs/unknown.py','docs/history/../account.env'):
+            self.assertFalse(verify(n) or stage(n),n)
+    def test_documentation_template_matches_installer(self):
+        from tools.install_limaffeine import ACCOUNT_TEMPLATE
+        self.assertTrue((pub.SOURCE/'.env.example').read_bytes().endswith(ACCOUNT_TEMPLATE))
 
 if __name__=='__main__':unittest.main()

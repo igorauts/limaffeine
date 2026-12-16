@@ -45,12 +45,31 @@ def allowed_package_member(name):
     if len(parts)==3 and parts[:2]==('tests','legacy') and parts[2] in ('__init__.py','single_transition_upgrader.py','okx_shared_runtime_deploy.py'):
         return True
     if len(parts)==2 and parts[0]=='tools' and parts[1] in (
-            'README.md','build_release_zip.py',
+            'README.md','build_release_zip.py','check_release_delta.py',
             'okx_market_fill_audit.py','okx_reconcile_trigger_report.py',
             'export_component.py','refresh_release_manifests.py','infrastructure_hardening.py','install_limaffeine.py','publish_limaffeine.py'):
         return True
     if len(parts)==3 and parts[:2]==('docs','history') and parts[2].endswith('.md'):
         return True
+    if name in (
+        'docs/README.md',
+        'docs/history/FOUR_CHANGES_TEST_SHA256.json',
+        'docs/ACCOUNTING.md',
+        'docs/ARCHITECTURE.md',
+        'docs/BOT_MANAGEMENT.md',
+        'docs/CONFIGURATION.md',
+        'docs/INSTALLATION.md',
+        'docs/MAINTENANCE.md',
+        'docs/OKX_BROKER.md',
+        'docs/QUICK_START.md',
+        'docs/RISK_DISCLOSURE.md',
+        'docs/SECURITY.md',
+        'docs/TRADING_ENGINE.md',
+    ):
+        return True
+    if len(parts)==3 and parts[:2]==('docs','releases'):
+        import re
+        return re.fullmatch(r'RELEASE_NOTES_V[0-9]+\.md',parts[2]) is not None
     if len(parts)==3 and parts[:2]==('tests','funding') and parts[2] in (
             'benchmark_funding.py','f1_bills_fixture.json','test_funding_collector.py',
             'test_funding_f6.py','test_funding_f61.py','test_funding_ledger.py',
@@ -105,8 +124,8 @@ def verify_member_types(z):
         mode=(info.external_attr>>16)
         if info.create_system!=3 or stat.S_IFMT(mode)!=stat.S_IFREG:
             raise ValueError('Non-regular ZIP entry: '+name)
-        if name.startswith('assets/') and stat.S_IMODE(mode)!=0o644:
-            raise ValueError('Unexpected public asset mode: '+name)
+        if name.startswith(('assets/','docs/')) and stat.S_IMODE(mode)!=0o644:
+            raise ValueError('Unexpected public asset mode: '+name if name.startswith('assets/') else 'Unexpected documentation mode: '+name)
         if info.file_size > 6_000_000:
             raise ValueError('Oversized ZIP member: '+name)
     if z.testzip() is not None:

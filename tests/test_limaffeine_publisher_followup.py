@@ -8,6 +8,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from tools import publish_limaffeine as pub
+from tools.check_release_delta import isolated_git_environment
+
+
+def setUpModule():
+    fixture = isolated_git_environment()
+    fixture.__enter__()
+    unittest.addModuleCleanup(fixture.__exit__, None, None, None)
+
 
 
 class Descendant(unittest.TestCase):
@@ -28,6 +36,31 @@ class Descendant(unittest.TestCase):
         pub.command(['git','push','--atomic',self.bare,'HEAD:refs/heads/main','refs/tags/v1.0.1'],self.root/'next')
         self.assertEqual(pub.command(['git','rev-parse','main'],self.bare),c)
         self.assertEqual(pub.command(['git','rev-parse','v1.0.0'],self.bare),self.oldtag)
+    def test_markdown_whitespace_blocks_real_descendant(self):
+        bad={**self.new,'README.md':(b'new  \n',0o644)}
+        with self.assertRaisesRegex(pub.Blocked,'git diff failed'):
+            self.stage(new=bad)
+        self.assertEqual(pub.command(['git','rev-parse','main'],self.bare),self.parent)
+    def test_isolated_environment_restores_and_guard_remains_strict(self):
+        import os
+        with patch.dict(os.environ,{'GIT_CONFIG_COUNT':'1','GIT_CONFIG_KEY_0':'core.filemode',
+                                   'GIT_CONFIG_VALUE_0':'false','GH_HOST':'invalid.example',
+                                   'GH_TOKEN':'synthetic-not-a-token','GITHUB_TOKEN':'synthetic'}):
+            before=dict(os.environ)
+            with self.assertRaisesRegex(pub.Blocked,'Unexpected Git/GH'):
+                pub.guard_environment(self.root)
+            with isolated_git_environment():
+                self.assertFalse(any(k in os.environ for k in ('GIT_CONFIG_COUNT','GH_HOST','GH_TOKEN','GITHUB_TOKEN')))
+                self.assertEqual(os.environ['GIT_ALLOW_PROTOCOL'],'file')
+                pub.guard_environment(self.root)
+            self.assertEqual(dict(os.environ),before)
+    def test_isolated_environment_restores_after_error(self):
+        import os
+        before=dict(os.environ)
+        with self.assertRaisesRegex(RuntimeError,'fixture failure'):
+            with isolated_git_environment():
+                raise RuntimeError('fixture failure')
+        self.assertEqual(dict(os.environ),before)
     def test_parent_zip_bytes_rejected(self):
         with self.assertRaisesRegex(pub.Blocked,'Parent Git/ZIP mismatch'):self.stage(prior={**self.prior,'mode':(b'bad',0o644)})
     def test_parent_zip_mode_rejected(self):

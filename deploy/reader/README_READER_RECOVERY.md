@@ -1,7 +1,8 @@
-# Limaffeine Reader recovery reference — OFFLINE candidate
+# Limaffeine Reader recovery reference
 
-This is not an installer. The release attestations and clean deployment
-procedure are pending. Do not follow old OKX Grid Bot installation paths.
+This is a recovery and compatibility reference, not an installer. Use the
+[current installation guide](../../docs/INSTALLATION.md) for fresh deployment.
+Do not follow old OKX Grid Bot installation paths.
 
 - Shared code: `/opt/limaffeine/shared`
 - Single account file: `/etc/limaffeine/account.env` (0600)
@@ -38,7 +39,9 @@ kernel boot (`CLOCK_BOOTTIME`, 2.05 s for positions and 2.10 s for fills).
 This protects even a VALID but stale persisted quota restored after a host
 crash. The file paths, inodes, schema and rate limits remain unchanged.
 
-**Before the first no-fsync consumer is deployed**, install the exact reviewed
+The fresh installer already includes both quota boot barriers. For an existing
+mixed-version migration only, **before the first no-fsync consumer is deployed**,
+the approved deployment procedure must install the exact reviewed
 `05-quota-boot-safety.conf` in these two directories under `/etc/systemd/system`:
 
 - `limaffeine-grid-.service.d/` (systemd dash-prefix inheritance covers all existing and future grid services)
@@ -59,7 +62,7 @@ operation and any legacy rollback; no per-bot files are needed. When all
 consumers are attested as guarded, these external barriers are not required for
 that verified fleet. Missing runtime evidence conservatively requires the
 external barrier again. Never bypass systemd to launch a legacy consumer during
-early boot. No unit mutation or reboot is authorized by this OFFLINE package.
+early boot. No unit mutation or reboot is authorized by this reference.
 
 The exact D-Bus reply format and effective prefix inheritance must be checked
 on the actual VPS before the first mutation/upgrade.

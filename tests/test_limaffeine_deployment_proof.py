@@ -9,6 +9,14 @@ from pathlib import Path
 from contextlib import ExitStack
 from unittest.mock import patch
 from tools import publish_limaffeine as pub
+from tools.check_release_delta import isolated_git_environment
+
+
+def setUpModule():
+    fixture = isolated_git_environment()
+    fixture.__enter__()
+    unittest.addModuleCleanup(fixture.__exit__, None, None, None)
+
 from tools import build_release_zip as builder
 from tools.refresh_release_manifests import refresh
 

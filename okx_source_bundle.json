@@ -28,7 +28,7 @@
   ],
   "engine_version": "0.1.0",
   "files": {
-    "engine_manifest.json": "41dac1c108fec3fce0d517a877bf57f8649b46c1ab542f4a709fbaa6baba2a0e",
+    "engine_manifest.json": "94071b3811ce1d4606b50b466756a7b385fe33638808d5f8f0a5941858b903c1",
     "limaffeine_credentials.py": "ee61fef697167537bc51223e2d66e6e1ea18a544411d192ad12ab68cc4659858",
     "limaffeine_paths.py": "21334568a1859ee782edaf0fa4c986476569bfa99bec68875282180f953c0a60",
     "okx_accounting.py": "3773dffc5f70d88a7cf90e664807236fa35f322d8bb78668be4cef9594531d2c",
@@ -41,7 +41,7 @@
     "okx_idle_reconcile.py": "bcc30292ca972ad1f3a6f56c3328db7110a3482629913a392be725939dfc84a0",
     "okx_latency.py": "bc35caaec1b306953cc2e654e131742189697306083474e2acec9c6a1229c777",
     "okx_latency_rollup.py": "1150b15aa18cc221e32c767c2cf93768690a65fec986e1288896c65b6d1a4c6e",
-    "okx_manager_version.py": "cd8ed31bd54c143f5227a6794271c6b1f40e78d9ed9748eba3da02a433658ad7",
+    "okx_manager_version.py": "1d827e22d158d5a3eb07362007dffdc9b4f15196854500e91c15d36776bc6203",
     "okx_position_reader_client.py": "dfbdb71ae81614eef4a260157e621c022156dc6469b680026a4daad6caf4474b",
     "okx_position_reader_core.py": "3fa9e39af758b3700c229a5dc4bc51707753a272b329da37f740181bdb9caf00",
     "okx_positions_fifo.py": "cfac8ff462287d6e1853b5005ab45421a76690e1d6c2f407d1996626e47a3c08",
@@ -62,7 +62,7 @@
     "requirements.txt": "769713e3bf1092a3392790b05318eca3e983605e503a700d47d9481c4cbb67d7"
   },
   "provenance": "Limaffeine initial OFFLINE candidate derived from verified OKX Grid Bot v0.7.92 asset SHA256 685cc55ecbbf072a6be6dcd6338ce79483e1e0d5f17af0ed44a073c2e4697349; A1-A4 migration",
-  "release_version": "0.1.2",
+  "release_version": "0.1.3",
   "schema": 1,
   "scope": "Initial Limaffeine engine and runtime architecture; no LIVE authorization",
   "state_schema": 1
