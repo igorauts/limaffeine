@@ -314,13 +314,48 @@ def describe(entry):
 
 
 def audit_entry(entry):
+    """Normal user START only: at most three strict audits, one total deadline."""
+    verify_bundle(SOURCE)  # Includes the manager-only audit child pin.
+    from okx_start_audit import RETRY_REASONS
     path = bot_path(entry)
-    env = {k:v for k,v in os.environ.items()
-           if k not in ('OKX_GRID_LIVE','OKX_GRID_PROBE','OKX_GRID_STATS')}
+    env = {k:v for k,v in os.environ.items() if not k.startswith('OKX_GRID_')}
     env['OKX_GRID_AUDIT'] = 'READ_ONLY'
-    print('Проверка OKX без выставления ордеров…', flush=True)
-    run([str(path / '.venv/bin/python'), '-u', str(path / engine_file(path))],
-        cwd=path, env=env, timeout=180)
+    command = [str(path / '.venv/bin/python'), '-I', '-B', '-u',
+               str(SOURCE / 'okx_start_audit.py'), str(path / engine_file(path))]
+    deadline = time.monotonic() + 180
+    max_attempts = 3
+    messages = {
+        75: 'Reader: ошибка получения или проверки ответа OKX',
+        76: 'Shared Reader временно недоступен',
+        77: 'Reader: ожидание квоты или занятость',
+        78: 'OKX: ограничение частоты запросов',
+        79: 'OKX: временная ошибка GET',
+    }
+    for attempt in range(1, max_attempts + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError('Время проверки OKX истекло. Бот не запущен.')
+        print(f'Проверка OKX без выставления ордеров… ({attempt}/{max_attempts})',
+              flush=True)
+        try:
+            result = run(command, cwd=path, env=env, timeout=remaining, check=False)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError('Время проверки OKX истекло. Бот не запущен.') from exc
+        if result.returncode == 0:
+            if attempt > 1:
+                print('✅ Проверка OKX восстановлена.', flush=True)
+            return
+        if result.returncode not in RETRY_REASONS:
+            raise RuntimeError('Проверка OKX не пройдена. Бот не запущен; '
+                               'подробности выше.')
+        message = messages[result.returncode]
+        # Every retry is a new process, complete audit and fresh Reader request
+        # through its existing shared quota. Never retry order operations.
+        delay = 2 ** attempt
+        if attempt == max_attempts or time.monotonic() + delay >= deadline:
+            raise RuntimeError(f'{message}. Проверка не завершена. Бот не запущен.')
+        print(f'⚠ {message}. Повтор через {delay} с…', flush=True)
+        time.sleep(delay)
 
 
 def scan_other_live_same_instrument(current_path, instrument):

@@ -6,7 +6,7 @@
 
 Use a dedicated supported OKX account with NET position mode and cross margin. Avoid unrelated manual orders or another strategy on an instrument managed by Limaffeine. Confirm product eligibility, contract specification, API permissions, margin and leverage settings on OKX. Do not grant withdrawal permission. The bot cannot make an unsupported account or contract safe.
 
-After [installation](INSTALLATION.md), edit `/etc/limaffeine/account.env` securely on the host (for example with `sudoedit`). Fill the three credentials, leave `OKX_DEMO=0`, and retain the Reader settings provided by the installer. Leave the broker tag empty unless you have an authorized code. See [Configuration](CONFIGURATION.md).
+After [installation](INSTALLATION.md), edit `/etc/limaffeine/account.env` securely on the host (for example with `sudoedit`). Fill the three credentials, leave `OKX_DEMO=0`, and retain the Reader settings provided by the installer. The fresh installer includes the official Limaffeine broker code; Limaffeine may receive commissions from eligible tagged trading. To opt out, set `OKX_BROKER_TAG=` before starting trading. See [Configuration](CONFIGURATION.md).
 
 ## 2. Start account services
 

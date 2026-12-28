@@ -68,6 +68,7 @@ class InstallFixture(unittest.TestCase):
         for n in ('account.env','telegram.env'):
             p=self.root/'etc/limaffeine'/n;self.assertEqual(stat.S_IMODE(p.stat().st_mode),0o600)
         self.assertIn(b'OKX_API_KEY=\n',(self.root/'etc/limaffeine/account.env').read_bytes())
+        self.assertIn(b'OKX_BROKER_TAG=79a884cba418BCDE\n',(self.root/'etc/limaffeine/account.env').read_bytes())
         self.assertEqual((self.root/'usr/local/bin/lm').read_bytes(),(self.root/'usr/local/bin/limaffeine').read_bytes())
         self.assertEqual(stat.S_IMODE((self.root/'usr/local/bin/lm').stat().st_mode),0o755)
         self.assertFalse(any(a[:2] in (('systemctl','start'),('systemctl','enable'),('systemctl','restart')) for a in self.commands))
@@ -214,6 +215,11 @@ class InstallFixture(unittest.TestCase):
             p.write_bytes(I.ACCOUNT_TEMPLATE.replace(b'OKX_API_KEY=\n',b'OKX_API_KEY=fake\n').replace(b'OKX_API_SECRET=\n',b'OKX_API_SECRET=fake\n').replace(b'OKX_API_PASSPHRASE=\n',b'OKX_API_PASSPHRASE=fake\n'))
             with patch('okx_reader_diagnostics.reader_health',return_value={'scheduling':'priority'}):
                 self.assertEqual(validated_newbot_env(p)[0]['OKX_API_KEY'],'fake')
+                self.assertEqual(creds.load_account()['OKX_BROKER_TAG'],'79a884cba418BCDE')
+                p.write_bytes(p.read_bytes().replace(b'OKX_BROKER_TAG=79a884cba418BCDE',b'OKX_BROKER_TAG='))
+                self.assertEqual(creds.load_account()['OKX_BROKER_TAG'],'')
+            example=(ROOT/'.env.example').read_text().splitlines()
+            self.assertEqual([x for x in example if x.startswith('OKX_BROKER_TAG=')],['OKX_BROKER_TAG=79a884cba418BCDE'])
 
     def test_source_zip_pin_and_exact_extraction(self):
         z=build(self.root/'release.zip');out=self.root/'src';out.mkdir()

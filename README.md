@@ -74,7 +74,7 @@ Existing installations must follow [maintenance](docs/MAINTENANCE.md), not the f
 | [Architecture](docs/ARCHITECTURE.md) / [Trading engine](docs/TRADING_ENGINE.md) | Components, execution and recovery |
 | [Accounting](docs/ACCOUNTING.md) | Reconciled metrics and funding |
 | [Security](docs/SECURITY.md) / [Maintenance](docs/MAINTENANCE.md) | Host, credentials and controlled updates |
-| [OKX Broker integration](docs/OKX_BROKER.md) | Optional tag and attribution limitations |
+| [OKX Broker integration](docs/OKX_BROKER.md) | Broker attribution, opt-out and limitations |
 | [Documentation index](docs/README.md) / [Changelog](CHANGELOG.md) | All guides and release history |
 
 ## Security and engineering integrity
@@ -89,11 +89,11 @@ Regression checks, exact source pins and a local Git descendant rehearsal are pa
 
 ## OKX Broker integration
 
-Limaffeine supports a configurable OKX Broker / Connect code through `OKX_BROKER_TAG` in the shared account configuration.
+Limaffeine is an independent, approved participant in the OKX API Broker program. Broker-attributed fills and commission credits have been observed in live operation. This helps fund development of the free, MIT-licensed software.
 
-When configured, the engine includes the code in the `tag` field of each new order submitted through `/api/v5/trade/order`. The setting is empty by default, in which case the field is omitted. The code is read when the engine starts; existing orders are not modified by changing the configuration.
+**Financial disclosure:** Limaffeine may receive broker commissions from eligible trading activity. Fresh installations include the official broker code `79a884cba418BCDE` in `OKX_BROKER_TAG`. You can opt out by setting `OKX_BROKER_TAG=` in `/etc/limaffeine/account.env` before starting trading. Existing account configurations are not overwritten.
 
-This describes technical integration support, not an assertion of approved broker status. Attribution of exchange-generated attached take-profit orders, the effect of order amendments on attribution, and actual broker rebates have not yet been verified.
+The startup-loaded setting controls the `tag` field on new orders submitted through `/api/v5/trade/order`. Empty values omit the field. Existing orders are not modified. Attribution and payments depend on OKX program terms; no particular fee, rebate, or attribution of every order path is guaranteed. See [OKX Broker integration](docs/OKX_BROKER.md).
 
 ## Our philosophy
 
@@ -131,7 +131,7 @@ Verifiable results, visible limitations and honest accounting.
 
 Limaffeine executes real trades in cryptocurrency derivatives. Trading involves significant risk, including adverse price movements, funding costs, liquidation, exchange or infrastructure failures, and the possible loss of all allocated capital. Grid trading does not eliminate directional exposure. Software safeguards and historical results do not guarantee future performance or prevent losses.
 
-Limaffeine is an independent project and is not affiliated with, endorsed by or sponsored by OKX.
+Limaffeine is an independent project, not operated by OKX. Its participation in the OKX API Broker program does not imply endorsement of its software or trading strategies by OKX.
 
 ## License
 

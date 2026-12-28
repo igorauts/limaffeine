@@ -12,7 +12,7 @@ The root [`.env.example`](../.env.example) is documentation only, not a second a
 | `OKX_API_SECRET` | API signing secret |
 | `OKX_API_PASSPHRASE` | API passphrase |
 | `OKX_DEMO` | Must be `0` |
-| `OKX_BROKER_TAG` | Optional approved attribution code; empty by default |
+| `OKX_BROKER_TAG` | Official code `79a884cba418BCDE` on fresh installs; empty disables attribution. See [broker disclosure](OKX_BROKER.md). |
 | `OKX_POSITION_READER_SOCKET` | Canonical `/run/limaffeine/reader/positions.sock` |
 | `OKX_POSITION_READER_QUOTA_SCHEDULING` | Installer default: `priority` |
 | `OKX_POSITION_READER_PRIORITY_ACK` | Installer default: `ALL_BOTS_PRIORITY_AWARE` |

@@ -54,6 +54,10 @@ class ReaderFirstStart(unittest.TestCase):
                   patch.object(m,'scan_other_live_same_instrument',return_value=None),
                   patch.object(m,'reader_registration_ready',side_effect=reg),
                   patch.object(m,'audit_entry',side_effect=audit),
+                  # This fixture supplies input(), not a controlling /dev/tty.
+                  # Make the non-TTY branch deterministic under systemd-run --pipe
+                  # (which may expose a TTY on stdin without a controlling TTY).
+                  patch.object(m.sys.stdin,'isatty',return_value=False),
                   patch('builtins.input',side_effect=confirm),
                   patch.object(m,'background_unit_state',side_effect=lambda u:events.append('check:'+u)),
                   patch.object(m,'ensure_background_unit',side_effect=lambda u:events.append('activate:'+u)),

@@ -42,6 +42,9 @@ def load(root, engine_manifest, *, installed=False):
     if not all(n.endswith('.py') for n in telegram):raise RuntimeError('Invalid Telegram inventory')
     if not {'okxbot.py','okx_setup.py','okx_source_attestation.py','okx_install_manifest.py','okx_manager_version.py','okx_live_upgrade.py'} <= shared:
         raise RuntimeError('Incomplete manager inventory')
+    if 'okx_start_audit.py' in pins and ('okx_start_audit.py' not in shared
+            or 'okx_start_audit.py' in engine):
+        raise RuntimeError('Startup audit manager inventory mismatch')
     retired=m.get('retire_shared')
     if not isinstance(retired,dict) or any(
             (not ROOT_FILE.fullmatch(n) and n not in EXTRA_RETIRED_NAMES)

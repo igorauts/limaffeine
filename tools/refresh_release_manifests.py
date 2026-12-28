@@ -80,7 +80,7 @@ def refresh(root, previous=None, *, initial=False):
     install_bytes=encoded(install)
     manifest = dict(current, current_version=engine, engines={**history,engine:entry}, source_modules_sha256=pins, install_manifest_sha256=hashlib.sha256(install_bytes).hexdigest(), schema_version=engine_meta['STATE_SCHEMA'])
     manifest_bytes=encoded(manifest)
-    required = set(deps)|{'okx_bot.py','okxbot.py','okx_setup.py','okx_version.py','okx_manager_version.py','okx_source_attestation.py','engine_manifest.json','requirements.txt'}
+    required = set(deps)|{'okx_bot.py','okxbot.py','okx_setup.py','okx_version.py','okx_manager_version.py','okx_source_attestation.py','engine_manifest.json','requirements.txt','okx_start_audit.py'}
     bundle = json.loads((root/'okx_source_bundle.json').read_text())
     bundle.update(engine_dependencies=deps, engine_version=engine, release_version=release, state_schema=engine_meta['STATE_SCHEMA'], files={n:(hashlib.sha256(manifest_bytes).hexdigest() if n=='engine_manifest.json' else digest(root,n)) for n in required})
     # All outputs are draft metadata, not a signature or publication authorization.

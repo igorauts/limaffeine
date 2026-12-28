@@ -35,7 +35,7 @@ class FirstStart(unittest.TestCase):
         self.tmp=Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
         self.base=self.tmp/'bots';self.base.mkdir();self.units=self.tmp/'units';self.units.mkdir()
         self.stdout=io.StringIO();self.stack.enter_context(contextlib.redirect_stdout(self.stdout))
-        self.calls=[];self.pending=[];self.pos='0';self.enable=[];self.audits=[];self.boot=[]
+        self.reader_faults=[];self.calls=[];self.pending=[];self.pos='0';self.enable=[];self.audits=[];self.boot=[]
         self.confirm=True;self.seq=0;self.background=BackgroundSystemd();self.lifecycle=[]
         self.raw='\n'.join(['OKX_API_KEY=fake','OKX_API_SECRET=fake','OKX_API_PASSPHRASE=fake',
             'OKX_POSITION_READER_SOCKET='+str(self.tmp/'reader.sock'),
@@ -84,6 +84,9 @@ class FirstStart(unittest.TestCase):
                 raise AssertionError('unexpected GET '+path)
             def reader(*a,**kw):
                 self.calls.append(('IPC','positions'))
+                if self.reader_faults:
+                    from okx_position_reader_client import PositionReaderUnavailable
+                    raise PositionReaderUnavailable('injected upstream error',reason=self.reader_faults.pop(0))
                 return [{'instId':INST,'posSide':'net','pos':self.pos}]
             with patch.object(e.A,'req',side_effect=req),patch('okx_position_reader_client.read_positions',side_effect=reader):
                 if live:
@@ -103,7 +106,16 @@ class FirstStart(unittest.TestCase):
                             original=e.reconcile_position
                             with patch.object(e,'reconcile_position',side_effect=lambda st,**kw:original(st,timeout=0)):
                                 e.main()
-                        else:e.main()
+                        else:
+                            try:
+                                e.main()
+                            except e.ExchangeTemporary as exc:
+                                from okx_start_audit import classify_failure, RETRY_REASONS
+                                from okx_position_reader_client import PositionReaderUnavailable, PositionReaderEmpty
+                                status,reason=classify_failure(e,exc,PositionReaderUnavailable,PositionReaderEmpty)
+                                if status not in RETRY_REASONS:
+                                    raise
+                                return status
                     out=report.getvalue();self.audits.append(out)
                     self.assertTrue(audit_output_complete(0,out),out)
                     self.assertIn('GRID PROFIT:               +$0.00000000',out)
@@ -130,7 +142,12 @@ class FirstStart(unittest.TestCase):
             self.enable.append(unit);self.engine_run(root,live=True)
         elif args[0].endswith('/python') and args[-1].endswith('/okx_bot.py'):
             self.assertEqual(kw['env']['OKX_GRID_AUDIT'],'READ_ONLY')
-            self.assertNotIn('OKX_GRID_LIVE',kw['env']);self.engine_run(Path(args[-1]).parent)
+            self.assertNotIn('OKX_GRID_LIVE',kw['env'])
+            self.assertEqual(args[1:4],['-I','-B','-u'])
+            self.assertEqual(Path(args[-2]).name,'okx_start_audit.py')
+            result=self.engine_run(Path(args[-1]).parent)
+            if type(result) is int:
+                return SimpleNamespace(stdout='',returncode=result)
         else:raise AssertionError('unexpected external command '+repr(args))
         return SimpleNamespace(stdout='',returncode=0)
 
@@ -152,6 +169,18 @@ class FirstStart(unittest.TestCase):
             ('engine',self.enable[0]),('start',manager.RESOURCE_TIMER),('enable',manager.RESOURCE_TIMER)])
         self.assertTrue((root/'state/bot_state.json').is_file())
         self.assertEqual(json.loads((root/'state/bot_state.json').read_text())['version'],ENGINE_VERSION)
+
+    def test_reader_upstream_failure_recovers_on_real_engine_full_audit(self):
+        self.reader_faults=['okx_error']
+        with patch.object(manager.time,'sleep') as sleep:
+            root=self.create('yes')
+        self.assertEqual(self.reader_faults,[])
+        self.assertEqual(self.boot,[root.name]);self.assertEqual(len(self.enable),1)
+        self.assertEqual(len(self.audits),1)
+        self.assertGreaterEqual(self.calls.count(('IPC','positions')),2)
+        self.assertNotIn(('GET','/api/v5/account/positions'),self.calls)
+        sleep.assert_any_call(2)
+        self.assertIn('Проверка OKX восстановлена',self.stdout.getvalue())
 
     def test_invalid_resource_timer_blocks_before_funding_or_live(self):
         root=self.create();self.background.states[manager.RESOURCE_TIMER]['UnitFileState']='masked'

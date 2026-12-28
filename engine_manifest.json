@@ -63,7 +63,7 @@
       "telegram_shared_reload_required": true
     }
   },
-  "install_manifest_sha256": "29d8b13e738da9981f641d2fb5316080402226a45a2b5e8d6f996e88a6f9ce8a",
+  "install_manifest_sha256": "913ca15966cae661c2f3d15049ef0476445c8ed1dbf55da1fb3a0d46371c568e",
   "schema_version": 1,
   "source_modules_sha256": {
     "collect_okx_diagnostics_24h.py": "fc3a025a6ddccf2283fcc45775aa8f1d59c2eac011ccc30d9639c1b5b757de20",
@@ -86,13 +86,13 @@
     "okx_funding_view.py": "6bfef21b7ed5298f642c9d4e871294537012248be59cecf3284d9b9d81c54155",
     "okx_gate_snapshot.py": "1ed38e764ab8846c37fe18c3461141a01f4f0cfaa844aa4523053d5fa607b3be",
     "okx_idle_reconcile.py": "bcc30292ca972ad1f3a6f56c3328db7110a3482629913a392be725939dfc84a0",
-    "okx_install_manifest.py": "581741cde6d3e7745a30ceab16db46816ac2711c37ba728124a10e622246b908",
+    "okx_install_manifest.py": "d174bffaef7635e9ddb16395cd23bfa14cd37a64bc986ca5fafab983007366c6",
     "okx_instance_discovery.py": "5172173d4d19500ac73da0ec416fafcc6680b0280f6476ea91a1df1fd6d5a262",
     "okx_latency.py": "bc35caaec1b306953cc2e654e131742189697306083474e2acec9c6a1229c777",
     "okx_latency_rollup.py": "1150b15aa18cc221e32c767c2cf93768690a65fec986e1288896c65b6d1a4c6e",
     "okx_latency_ui.py": "f88124e091ee2a357699321315f5e633ca3a5d898d3e514e0f0ce615f658237b",
     "okx_live_upgrade.py": "aa8750d9935a90163acc809fcbba749dc61cb916a94a36f6e638856354c4eb01",
-    "okx_manager_version.py": "1d827e22d158d5a3eb07362007dffdc9b4f15196854500e91c15d36776bc6203",
+    "okx_manager_version.py": "6a586a0188ab3a523cc78325589688a5b2312a18209076265f60ee99b411dced",
     "okx_monitor.py": "810ac9a75ef2203c5d8491eecb0cf6dde814a670480126ae5ced92aefedf4de6",
     "okx_observers.py": "1229988e6dd51064a02d9683bf4d56047a8f45ce125a508082619c25957752dc",
     "okx_panic_all.py": "214aa679722699b40416e486fd325794c2587619e19f68c1e548a06d760b0441",
@@ -112,7 +112,8 @@
     "okx_release_contract.py": "b5e1737b4d01034e46bae8d4e05536bea2b99bdbeddcb6b80c61c9bc3a955eb2",
     "okx_setup.py": "31b3cbbacfe6a8f882ab3d645d916f22dbd5ae4df8be9317cecca16c7a148834",
     "okx_setup_presets.py": "711016648ce4101b739c39cf392291627cdb08d74d68ea024b086c45aae3e21b",
-    "okx_source_attestation.py": "3dc350e38a3c8390d55e17ce20ee7291b8edc21187a9bfe991b02f852b61f404",
+    "okx_source_attestation.py": "bb9fc254cd7d17e559f74da1f1dc939608e28ae8cb750975125fa8b2e8c2099a",
+    "okx_start_audit.py": "d94717f9df458550b6e3e4da6206a1c2fc1c9fcae311e7140138e088d6f00f53",
     "okx_state.py": "d50ea22aa6164d47c57f39501cb141b3f37c199cd3affdf7d19618194684e05a",
     "okx_stats_ui.py": "87ab59d72c576766cb1c1a85736058edb64cb8606bd9810f3d4f9bbc16a9703c",
     "okx_stats_v2_contract.py": "28d4e6641a48b8e350cb21506f4eb70e07ec4388f24ef32757be86824a84fe25",
@@ -138,7 +139,7 @@
     "okx_ui.py": "7797f4a4dedeebeaf90baff513a45f2494d4e496b67e28b6b10158f21f5d48c9",
     "okx_version.py": "71493caf1ff96f3769e5d9b092432d8602d5bad62eeacfb0bafc95a739e21f79",
     "okx_vps_resource_collector.py": "2049de857ea6ad4e07c35fe46a95c371cb93d044b63caea2f5a45cb99ecda8d3",
-    "okxbot.py": "bc77463ab192f1b41d7297333b3eeb87f631e3cc863ab8c2ae86ae7af277ca8e",
+    "okxbot.py": "90a141049a3da9790d110bb5ca69777bce43697df7ea3eca1263ccd740177983",
     "rollout_preflight.py": "4a64447ed85ff7cc205e50da236c6899f7e7cafbecc1349d95e288553e60a6e6"
   }
 }

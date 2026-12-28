@@ -1,5 +1,14 @@
 # Changelog
 
+## Limaffeine v0.1.4 — Startup Resilience & OKX Broker integration
+
+- User-initiated START now retries a bounded, strict read-only audit after eligible temporary Reader/GET failures, up to three attempts within the existing 180-second total budget.
+- Separate manager-only child returns classified outcomes from the pinned instance engine; no raw account data or credentials in the retry protocol. Old Reader upstream errors remain explicitly opaque.
+- No retries for explicit missing zero proof, invalid identity/snapshot, unresolved reconciliation, interruptions or unknown exit codes. The audit child refuses direct position GETs and exchange writes.
+- Full reconciliation and financial audit are required on every attempt; explicit START confirmation is unchanged. Upgrade audits retain original fail-fast entrypoint.
+- Trading engine v0.1.0 and its pinned dependencies, Reader, Telegram, exchange quota, strategy, and service definitions remain byte-identical.
+- OKX API Broker approval, live fill attribution and broker commission credits confirmed. Fresh-install account template includes the official code with explicit disclosure and opt-out; existing account files are preserved.
+
 This file covers Limaffeine releases only. The [complete v0.1.2 changelog](docs/history/CHANGELOG_V012_ORIGINAL.md) preserves the original wording and the preceding OKX Grid Bot history. References to historical entries in older release text refer to that archive.
 
 ## Limaffeine v0.1.3 — Documentation & Repository Cleanup

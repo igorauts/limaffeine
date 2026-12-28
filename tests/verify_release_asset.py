@@ -183,6 +183,10 @@ def verify(zip_path):
         deps=entry['dependencies']
         required=set(deps)|{'okx_bot.py','okxbot.py','okx_setup.py','okx_version.py',
                           'okx_manager_version.py','okx_source_attestation.py','engine_manifest.json','requirements.txt'}
+        # Historical parents predate the manager-only startup child. When
+        # present, it must be pinned in the source bundle, not an engine dep.
+        if 'okx_start_audit.py' in names:
+            required.add('okx_start_audit.py')
         if (bundle.get('schema')!=1 or bundle.get('release_version')!=manager_release or
             bundle.get('engine_version')!=engine or bundle.get('state_schema')!=fields['STATE_SCHEMA'] or
             bundle.get('engine_dependencies')!=deps or set(bundle.get('files',{}))!=required):
@@ -214,6 +218,9 @@ def verify(zip_path):
                     or shared & source_only or {n for n in shared if n.endswith('.py')}|source_only!=root_modules
                     or not shared|source_only<=names):
                 raise ValueError('Install inventory mismatch')
+            if 'okx_start_audit.py' in names and ('okx_start_audit.py' not in shared
+                    or 'okx_start_audit.py' in install['engine']):
+                raise ValueError('Startup audit manager inventory mismatch')
             for key in ('reader','funding'):
                 for dest,src in install[key].items():
                     if src not in names or src not in (dest,'funding/'+dest):raise ValueError('Component mapping mismatch')

@@ -63,7 +63,9 @@ OKX_API_KEY=
 OKX_API_SECRET=
 OKX_API_PASSPHRASE=
 OKX_DEMO=0
-OKX_BROKER_TAG=
+# Official Limaffeine broker attribution; Limaffeine may receive a commission.
+# To opt out, set OKX_BROKER_TAG= before starting trading.
+OKX_BROKER_TAG=79a884cba418BCDE
 OKX_POSITION_READER_SOCKET=/run/limaffeine/reader/positions.sock
 OKX_POSITION_READER_QUOTA_SCHEDULING=priority
 OKX_POSITION_READER_PRIORITY_ACK=ALL_BOTS_PRIORITY_AWARE
@@ -296,6 +298,7 @@ class Installer:
         for name in CLI_NAMES:
             if self.run(str(self.root/'usr/local/bin'/name),'--version').strip()!=version:
                 raise Blocked('Installed launcher identity mismatch: '+name)
+        print('Broker attribution: Limaffeine may receive a commission from tagged OKX trades.\nTo opt out, set OKX_BROKER_TAG= in /etc/limaffeine/account.env before starting trading.',flush=True)
         print('FRESH_INSTALL=PASS',flush=True)
 
 

@@ -42,6 +42,8 @@ sudo python3 -B tools/install_limaffeine.py --package "$ZIP" --sha256 "$SHA"
 
 These are inspection/preflight operations. The installer requires a verified manual-maintenance policy by default. The separate hardening tool can change host-wide automatic package and restart policies only with explicit administrator approval. Review its source and `--help` before considering that action. Plan regular security patching and deliberate reboot windows; do not leave an unpatched host indefinitely. Do not bypass a failed preflight by changing unrelated permissions, deleting live data or forcing an installation.
 
+Fresh installations include the official Limaffeine broker code. Limaffeine may receive broker commissions from eligible tagged trades. You can clear `OKX_BROKER_TAG=` in the account file before starting trading; see [broker disclosure](OKX_BROKER.md). Existing account files are never overwritten by this installer.
+
 The installer checks source inventory, pinned manifests, Ubuntu/systemd, existing Limaffeine and legacy services, filesystem ownership, maintenance policy and Python prerequisites. It refuses existing destinations rather than overwriting them.
 
 ## 3. Install inactive runtime

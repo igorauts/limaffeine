@@ -50,7 +50,7 @@ def verify_bundle(root):
         raise RuntimeError('SOURCE_BUNDLE_BAD_DEPENDENCIES')
     required = set(deps)|{'okx_bot.py','okxbot.py','okx_setup.py',
                          'okx_version.py','okx_manager_version.py','okx_source_attestation.py',
-                         'engine_manifest.json','requirements.txt'}
+                         'engine_manifest.json','requirements.txt','okx_start_audit.py'}
     if set(files) != required:
         raise RuntimeError('SOURCE_BUNDLE_FILE_SET_MISMATCH')
     manifest = json.loads((root/'engine_manifest.json').read_text(encoding='utf-8'))
